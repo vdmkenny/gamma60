@@ -6,9 +6,10 @@ const fatal = std.process.fatal;
 const clap = @import("clap");
 const command_line = @import("command_line");
 const gamma60 = @import("gamma60");
-const assembler = gamma60.assembler;
 const listing = gamma60.listing;
 const Machine = gamma60.machine.Machine;
+const Desk = gamma60.desk.Desk;
+const Printer = gamma60.printer.Printer;
 
 const Command = enum { run, list, punch, bibliography, register, help };
 
@@ -34,8 +35,8 @@ const run_parameters = clap.parseParamsComptime(
     \\-t, --trace            Print each instruction and each finished directive.
     \\-o, --paper <path>     Write what is printed to this file instead of the terminal.
     \\-r, --reader <path>    Answer for the operator with this text, one order a line.
-    \\-T, --tape <mounting>... Put a tape file on a drive, as in 5=stock.tap. Repeatable.
-    \\-p, --protect <drive>... Forbid recording on this drive. Repeatable.
+    \\
+++ command_line.media_options ++
     \\-d, --dump <address>... Print the word at this address at the end. Repeatable.
     \\<path>
     \\
@@ -47,6 +48,8 @@ const parsers = .{
     .ms = clap.parsers.int(u32, 10),
     .mounting = command_line.Mounting.parse,
     .drive = command_line.parseDrive,
+    .n = command_line.parseChannels,
+    .column = command_line.parseColumn,
     .address = clap.parsers.int(gamma60.catena.Address, 10),
 };
 
@@ -97,11 +100,8 @@ fn runProgram(init: std.process.Init, writer: *Io.Writer, arguments: *std.proces
 
     var machine: Machine = try .init(init.gpa, config);
     defer machine.deinit();
-    try command_line.mountTapes(init.gpa, init.io, &machine, parsed.args.tape, parsed.args.protect);
-    if (parsed.args.reader) |path| {
-        try command_line.loadReader(init.gpa, init.io, &machine, path);
-        machine.desk().?.reader_on = true;
-    }
+    try command_line.loadMedia(init.gpa, init.io, &machine, parsed.args);
+    if (parsed.args.reader != null) machine.first(Desk).?.reader_on = true;
     var tracer: Tracer = .{ .writer = writer };
     if (parsed.args.trace != 0) machine.observer = tracer.observer();
 
@@ -109,7 +109,7 @@ fn runProgram(init: std.process.Init, writer: *Io.Writer, arguments: *std.proces
     try machine.start(program.origin);
     const limit = @as(gamma60.timing.Time, parsed.args.limit orelse 60_000) * std.time.ns_per_ms;
     const result = machine.run(limit);
-    try command_line.saveTapes(init.io, &machine, parsed.args.tape);
+    try command_line.saveMedia(init.arena.allocator(), init.io, &machine, parsed.args);
     const stop = result catch |err| {
         try writer.flush();
         fatal("the machine stopped at {d} us, near address {d}: {t}", .{
@@ -123,11 +123,15 @@ fn runProgram(init: std.process.Init, writer: *Io.Writer, arguments: *std.proces
         },
         machine.now / std.time.ns_per_us,
     });
-    if (machine.desk()) |desk| {
+    if (machine.first(Desk)) |desk| {
         try desk.log.writeText(writer);
         if (desk.awaitsOperator()) try writer.writeAll("The desk waits for an order\n");
     }
     try showPaper(init.io, writer, &machine, parsed.args.paper);
+    for (machine.units.items) |unit| {
+        const lamp = unit.lamp();
+        if (lamp != .off) try writer.print("The {s} calls the operator ({t} lamp)\n", .{ nameOf(unit), lamp });
+    }
     for (&machine.drives.drives, 1..) |*drive, number| {
         if (drive.lamp != .off) try writer.print("Drive {d} calls the operator ({t} lamp)\n", .{ number, drive.lamp });
     }
@@ -137,26 +141,37 @@ fn runProgram(init: std.process.Init, writer: *Io.Writer, arguments: *std.proces
     }
 }
 
-/// What the printers printed, and which of them call the operator.
+fn nameOf(unit: gamma60.catalogue.Unit) []const u8 {
+    return switch (unit) {
+        .lect, .pect => "card unit",
+        .impr => "printer",
+        .leba => "paper tape reader",
+        .peba => "paper tape punch",
+        else => @tagName(unit),
+    };
+}
+
+/// What the printers printed.
 fn showPaper(io: Io, terminal: *Io.Writer, machine: *Machine, path: ?[]const u8) !void {
     var buffer: [4096]u8 = undefined;
     var file: ?Io.File = if (path) |name| try Io.Dir.cwd().createFile(io, name, .{}) else null;
     defer if (file) |*open| open.close(io);
     var file_writer: ?Io.File.Writer = if (file) |open| open.writer(io, &buffer) else null;
-    for (machine.installed.items) |number| {
-        const printer = switch (machine.unitOf(number).?.*) {
-            .impr => |*printer| printer,
-            else => continue,
-        };
-        try printer.paper.writeText(if (file_writer) |*writer| &writer.interface else terminal);
-        if (printer.lamp != .off) try terminal.print("The printer calls the operator ({t} lamp)\n", .{printer.lamp});
+    for (machine.units.items) |*unit| {
+        const printer = unit.as(Printer) orelse continue;
+        const output = if (file_writer) |*writer| &writer.interface else terminal;
+        try printer.paper.writeText(output);
+        if (printer.second) |*second| {
+            try output.writeAll("On the second paper:\n");
+            try second.paper.writeText(output);
+        }
     }
     if (file_writer) |*writer| try writer.interface.flush();
 }
 
 fn listProgram(init: std.process.Init, writer: *Io.Writer, path: []const u8) !void {
     const program = command_line.readProgram(init.arena.allocator(), init.io, path);
-    var context: ?gamma60.element.Kind = null;
+    var context: ?gamma60.catalogue.Kind = null;
     for (program.words, 0..) |word, line| {
         const listed: listing.Listed = .{ .word = word, .line = @intCast(line), .element = context };
         try writer.print("{d:>5}  {f}  {f}\n", .{ program.origin + line, word, listed });

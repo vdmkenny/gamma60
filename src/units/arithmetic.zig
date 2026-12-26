@@ -2,15 +2,20 @@
 //! in three registers, P and S forming the accumulator, and O [cours p.65-72].
 
 const std = @import("std");
-const Catena = @import("../word/catena.zig").Catena;
+const catena = @import("../word/catena.zig");
+const Address = catena.Address;
+const Catena = catena.Catena;
 const comparison = @import("../word/comparison.zig");
 const decimal = @import("../word/decimal.zig");
 const Number = decimal.Number;
 const timing = @import("../central/timing.zig");
 const Time = timing.Time;
+const Presence = @import("../central/program_distributor.zig").Presence;
+const sheet_module = @import("../code_b/sheet.zig");
+const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
-const Selector = port_module.Selector;
+const Selector = @import("../word/instruction.zig").Selector;
 
 /// Named by code B letters. The values are ours (`code-a-values`).
 pub const Operation = enum(u4) {
@@ -105,7 +110,79 @@ const feed_cycles = 6;
 /// Causes of an incident while computing (`incident-marks`).
 const Incident = error{ InvalidDigit, UnknownDirective, LostDigits, ExponentOverflow, DivisionByZero };
 
+/// Directives in code B.
+const directives = struct {
+    /// P, the first half of the accumulator, as an operand or a result.
+    const own_register = 'P';
+
+    /// X is V (two columns), O1, O2, R [cours p.67-69, instructions_fr p.2].
+    pub fn assemble(sheet: *const Sheet) sheet_module.Error!u20 {
+        try sheet.expectNoFunction();
+        const operation = try sheet.operationNamed(Operation);
+        const uses = operation.zones();
+        const first, const second, const result = sheet.variable[2..5].*;
+        var translated: Directive = .{ .operation = operation };
+        switch (uses.form) {
+            .none => {},
+            .power => translated.form = .point(std.math.cast(u4, try sheet.pair() orelse 0) orelse return error.BadVariable),
+            .point => translated.form = switch (sheet.codes[0]) {
+                'P' => blk: {
+                    const places = try sheet.pair() orelse 0;
+                    if (places > 10) return error.BadVariable;
+                    break :blk .point(@intCast(places));
+                },
+                'N' => .normalised,
+                'A' => .rounded,
+                else => return error.BadComplementaryCode,
+            },
+        }
+        if (uses.first) translated.first = try sheet_module.selectorOf(first, own_register);
+        if (uses.second) translated.second = try sheet_module.selectorOf(second, null);
+        if (uses.result) translated.result = try sheet_module.selectorOf(result, own_register);
+        switch (sheet.codes[1]) {
+            ' ' => {},
+            'D' => {
+                // Double capacity needs a register that keeps its value [cours p.69].
+                if (!translated.result.held) return error.BadVariable;
+                translated.second.internal = true;
+            },
+            else => return error.BadComplementaryCode,
+        }
+        return @bitCast(translated);
+    }
+
+    pub fn list(characteristic: u20, _: Address) sheet_module.NotExpressible!Sheet {
+        const directive: Directive = @bitCast(characteristic);
+        const uses = directive.operation.zones();
+        var sheet: Sheet = try .of(directive.operation);
+        sheet.codes[1] = if (directive.isDouble()) 'D' else ' ';
+        switch (uses.form) {
+            .none => {},
+            .power => sheet.setPair(@backingInt(directive.form)),
+            .point => switch (directive.form) {
+                .normalised => sheet.codes[0] = 'N',
+                .rounded => sheet.codes[0] = 'A',
+                _ => |places| {
+                    if (@backingInt(places) > 10) return error.NotExpressible;
+                    sheet.codes[0] = 'P';
+                    sheet.setPair(@backingInt(places));
+                },
+            },
+        }
+        if (uses.first) sheet.variable[2] = sheet_module.selectorLetter(directive.first, own_register);
+        if (uses.second) sheet.variable[3] = sheet_module.selectorLetter(.{
+            .register = directive.second.register,
+            .held = directive.second.held,
+        }, null);
+        if (uses.result) sheet.variable[4] = sheet_module.selectorLetter(directive.result, own_register);
+        return sheet;
+    }
+};
+
 pub const Arithmetic = struct {
+    pub const presence: Presence = .takes_none;
+    pub const code_b = directives;
+
     accumulator: Accumulator = .{},
     directive: Directive = undefined,
     received: [4]Catena = undefined,
@@ -114,9 +191,9 @@ pub const Arithmetic = struct {
     deadline: Time = 0,
     qualitative: Catena = .blank,
 
-    pub fn handle(self: *Arithmetic, input: port_module.Input, port: *Port) void {
+    pub fn handle(self: *Arithmetic, input: port_module.Input, port: *Port) port_module.Error!void {
         switch (input) {
-            .woken => {},
+            .woken, .obeyed => {},
             .directive => |bits| self.start(@bitCast(bits), port),
             .word => |delivery| {
                 self.received[delivery.stream] = delivery.word;

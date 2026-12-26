@@ -7,6 +7,10 @@
 pub const catena = @import("word/catena.zig");
 pub const paper = @import("media/paper.zig");
 pub const paper_tape = @import("media/paper_tape.zig");
+pub const punched_tape = @import("media/punched_tape.zig");
+pub const catalogue = @import("units/catalogue.zig");
+pub const card_unit = @import("units/card_unit.zig");
+pub const paper_tape_units = @import("units/paper_tape.zig");
 pub const typescript = @import("media/typescript.zig");
 pub const tape = @import("media/tape.zig");
 pub const port = @import("units/port.zig");
@@ -30,6 +34,9 @@ pub const evidence = @import("evidence/evidence.zig");
 test {
     _ = catena;
     _ = paper_tape;
+    _ = punched_tape;
+    _ = paper_tape_units;
+    _ = card_unit;
     _ = desk;
     _ = character;
     _ = card;
@@ -38,11 +45,13 @@ test {
     _ = @import("units/transcoder.zig");
     _ = decimal;
     _ = instruction;
-    _ = element;
+    _ = catalogue;
+    _ = @import("code_b/sheet.zig");
     _ = program_distributor;
     _ = machine;
     _ = assembler;
     _ = listing;
+    _ = @import("code_b/matrix_table.zig");
     _ = control;
     _ = evidence;
     _ = @import("central/core_store.zig");
@@ -59,5 +68,12 @@ test {
     _ = printer;
     _ = tape_drive;
     _ = tape_file;
-    _ = @import("worked_examples.zig");
+    _ = @import("tests/central.zig");
+    _ = @import("tests/calculation.zig");
+    _ = @import("tests/magnetic_tape.zig");
+    _ = @import("tests/transcoder.zig");
+    _ = @import("tests/printer.zig");
+    _ = @import("tests/paper_tape.zig");
+    _ = @import("tests/cards.zig");
+    _ = @import("units/code_matrix.zig");
 }

@@ -3,13 +3,18 @@
 //! incident marks of its own for this unit (`incident-marks`).
 
 const std = @import("std");
-const Catena = @import("../word/catena.zig").Catena;
+const catena = @import("../word/catena.zig");
+const Address = catena.Address;
+const Catena = catena.Catena;
 const comparison = @import("../word/comparison.zig");
 const data = @import("../central/data_distributor.zig");
 const timing = @import("../central/timing.zig");
+const Presence = @import("../central/program_distributor.zig").Presence;
+const sheet_module = @import("../code_b/sheet.zig");
+const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
-const Selector = port_module.Selector;
+const Selector = @import("../word/instruction.zig").Selector;
 
 /// Named by their code B letters. The values are ours (`code-a-values`).
 pub const Operation = enum(u4) {
@@ -47,7 +52,34 @@ const width = 24;
 const load_cycles = 6 - data.read_cycles;
 const store_cycles = 3 - data.write_cycles;
 
+/// Directives in code B.
+const directives = struct {
+    const own_register = 'L';
+
+    /// X is l (two columns), two unused, R [cours p.111, instructions_fr p.4].
+    pub fn assemble(sheet: *const Sheet) sheet_module.Error!u20 {
+        try sheet.expectNoFunction();
+        const result = sheet.variable[4];
+        return @bitCast(Directive{
+            .operation = try sheet.operationNamed(Operation),
+            .length = try sheet.pair() orelse 0,
+            .selector = try sheet_module.selectorOf(if (result == ' ') own_register else result, own_register),
+        });
+    }
+
+    pub fn list(characteristic: u20, _: Address) sheet_module.NotExpressible!Sheet {
+        const directive: Directive = @bitCast(characteristic);
+        var sheet: Sheet = try .of(directive.operation);
+        sheet.setPair(directive.length);
+        sheet.variable[4] = sheet_module.selectorLetter(directive.selector, own_register);
+        return sheet;
+    }
+};
+
 pub const Logic = struct {
+    pub const presence: Presence = .takes_none;
+    pub const code_b = directives;
+
     k: u24 = 0,
     l: u24 = 0,
     directive: Directive = undefined,
@@ -55,9 +87,9 @@ pub const Logic = struct {
 
     const Label = enum(u3) { operated, sent };
 
-    pub fn handle(self: *Logic, input: port_module.Input, port: *Port) void {
+    pub fn handle(self: *Logic, input: port_module.Input, port: *Port) port_module.Error!void {
         switch (input) {
-            .woken => {},
+            .woken, .obeyed => {},
             .directive => |bits| {
                 self.directive = @bitCast(bits);
                 switch (self.directive.operation) {

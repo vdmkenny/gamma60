@@ -130,6 +130,15 @@ pub const Directive = packed struct(u24) {
 /// eight of these [cours p.41].
 pub const OperandDirective = packed struct(u20) { operand: Operand, code: u3 };
 
+/// How a directive names a current-address register: 0 to 3 let it progress,
+/// Z U D T leave it as it was. `internal` names the unit's own register instead:
+/// P in the arithmetic unit, L in the logic unit [cours p.69, p.112].
+pub const Selector = packed struct(u4) {
+    register: u2 = 0,
+    held: bool = false,
+    internal: bool = false,
+};
+
 pub const Instruction = union(enum) {
     branch: Branch,
     cut: Cut,

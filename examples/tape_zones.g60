@@ -1,0 +1,116 @@
+* Lists the paper tape that tape_punch.g60 makes, read in short lengths that end
+* anywhere, also in the middle of a word. The transcoder goes from one zone of core to
+* the other by its restart datum, as in the course [cours p.106-109].
+* Run with --leba stock.ptp
+.origin 1000
+LEBA          fill both zones                      0
+                                                   1
+   G0  1500                                        2
+ LIR     10                                        3
+  24     66R                                       4
+ LIR     10   the second follows the first         5
+  24     66R                                       6
+TRAD                                               7
+                                                   8
+   G2    70R  the code of the tape                 9
+ GMIG                                             10
+ GMID                                             11
+ BPTP 07                                          12
+   G0  1500                                       13
+   G1  1600                                       14
+   G2   212R                                      15
+   G3   198R                                      16
+ RCLGE        starts from the datum               17
+  18     24R  has it left a zone?                 18
+  DI    208R                                      19
+  14     45R                                      20
+   G2   212R                                      21
+ RCL          the next item                       22
+  31     18R                                      23
+   R0   207R  put the transcoder aside            24
+ FINR                                             25
+LEBA          fill the zone that it has left      26
+                                                  27
+   G1   205RS                                     28
+   G2   206RS                                     29
+   R2   205R                                      30
+   R1   206R                                      31
+   G0   205RS                                     32
+ LIR     10                                       33
+  24     66R                                      34
+TRAD          take it up again                    35
+                                                  36
+   G0   207RS                                     37
+   G3   198R                                      38
+  DI    208R                                      39
+  14     45R                                      40
+ BPTP 07                                          41
+   G2   212R                                      42
+ RCLGE                                            43
+  31     18R                                      44
+ FIN                                              45
+   G0  1600                                       46
+COMP          each item: clear the line           47
+                                                  48
+   G0  2000                                       49
+ EFL     30                                       50
+TRAD          lay it out                          51
+                                                  52
+ TIPP                                             53
+   G1  2000                                       54
+   G2   216R                                      55
+ RCL                                              56
+ FIN                                              57
+IMPR                                              58
+                                                  59
+   G0  2000                                       60
+ IMP      1                                       61
+  DI    210R  any more?                           62
+  15     47R                                      63
+ DMF          end of file: the green lamp         64
+STOP                                              65
+LEBA                                              66
+                                                  67
+ DMI          incident: the red lamp              68
+STOP                                              69
+* The code of the tape, which is ours. Channels 1 to 6 hold a character in the internal
+* code and channel 8 its parity. Channel 7 marks the service codes: 100 to 117 announce
+* 0 to 15 figures, 120 ends a word, 121 also a line, and 177 cancels a row. Before the
+* bar is what a row of tape means (zone 7), after it what to punch (zone 8).
+.mic 0 SP|000 A|001 B|002 C|003 D|004 E|005 F|006 G|007
+.mic 8 H|010 I|011 J|012 K|013 L|014 M|015 N|016 O|017
+.mic 16 P|020 Q|021 R|022 S|023 T|024 U|025 V|026 W|027
+.mic 24 X|030 Y|031 Z|032 .|033 --|100 --|-- --|-- --|120
+.mic 32 0|040 1|041 2|042 3|043 4|044 5|045 6|046 7|047
+.mic 40 8|050 9|051 *|052 ,|053 ◇|054 -|055 £|056 $|057
+.mic 48 Δ|060 :|061 '|062 ×|063 %|064 <|065 >|066 /|067
+.mic 56 (|070 )|071 −|072 +|073 ≠|074 Π|075 Σ|076 □|077
+.mic 0 TBD0 TBD1 TBD2 TBD3 TBD4 TBD5 TBD6 TBD7
+.mic 8 TBD8 TBD9 TBD10 TBD11 TBD12 TBD13 TBD14 TBD15
+.mic 16 TBN TRC
+.mic 18 -- -- -- -- -- -- -- -- -- -- -- -- -- --
+.mic 32 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+.mic 48 -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+.mic 63 ANC
+* The restart datum: words left in the zone, two registers and their places, how to
+* reach the next zone, its length, and the way back to the first word.
+.word 12
+.word 0
+.word 0
+.word 0
+   G0   205RS
+.word 12
+   S3     7
+* The zone to go to, the other one, and a place for register 0.
+.word 2746
+.word 2734
+.word 0
+* Two more items after the first, and as many lines.
+.word 2
+.word 2
+.word 2
+.word 2
+.cliche MA TL 12 NS 5 0 TL 10 NS 4 8 TL 10 RP
+.cliche MA TL 12 SU
+.cliche NA EL 07 TL 03 SL 02
+.cliche NA CE TL 08 KU , TL 02 RP

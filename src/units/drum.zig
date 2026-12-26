@@ -7,6 +7,10 @@ const Address = catena.Address;
 const Catena = catena.Catena;
 const timing = @import("../central/timing.zig");
 const Time = timing.Time;
+const Presence = @import("../central/program_distributor.zig").Presence;
+const sheet_module = @import("../code_b/sheet.zig");
+const Sheet = sheet_module.Sheet;
+const OperandDirective = @import("../word/instruction.zig").OperandDirective;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
 
@@ -63,7 +67,34 @@ pub const Location = packed struct(u15) {
     }
 };
 
+/// Directives in code B, where drum addresses are plain numbers. An address function
+/// refers to core, so what comes with one is left alone [cours p.154].
+const directives = struct {
+    pub fn assemble(sheet: *const Sheet) sheet_module.Error!u20 {
+        const operation = try sheet.operationNamed(Operation);
+        if (operation != .dao or sheet.hasFunction()) return sheet_module.pack(operation, try sheet.operand());
+        const location: Location = try .fromIndex(try sheet.number());
+        return sheet_module.pack(operation, .{ .address = @bitCast(location) });
+    }
+
+    pub fn list(characteristic: u20, line: Address) sheet_module.NotExpressible!Sheet {
+        const directive: OperandDirective = @bitCast(characteristic);
+        const operation: Operation = @fromBackingInt(directive.code);
+        var operand = directive.operand;
+        if (operation == .dao and !operand.relative and !operand.substituted) {
+            const location: Location = @bitCast(operand.address);
+            if (!location.exists()) return error.NotExpressible;
+            operand.address = location.toIndex();
+        }
+        return (try Sheet.of(operation)).withOperand(operand, line);
+    }
+};
+
 pub const Drum = struct {
+    pub const presence: Presence = .takes_operand;
+    pub const code_b = directives;
+
+    gpa: std.mem.Allocator,
     surface: []Catena,
     /// RAE: the next drum address. Kept between directives [cours p.153].
     location: Location = .{},
@@ -81,20 +112,24 @@ pub const Drum = struct {
 
     const Label = enum(u3) { position_begins, position_ends };
 
-    pub fn init(gpa: std.mem.Allocator) !Drum {
-        const surface = try gpa.alloc(Catena, capacity);
+    pub fn init(setup: port_module.Setup) port_module.Error!Drum {
+        const surface = try setup.gpa.alloc(Catena, capacity);
         @memset(surface, .blank);
-        return .{ .surface = surface };
+        return .{ .gpa = setup.gpa, .surface = surface };
     }
 
-    pub fn deinit(self: *Drum, gpa: std.mem.Allocator) void {
-        gpa.free(self.surface);
+    pub fn deinit(self: *Drum) void {
+        self.gpa.free(self.surface);
         self.* = undefined;
     }
 
-    pub fn handle(self: *Drum, input: port_module.Input, port: *Port) void {
+    pub fn takeStores(self: *Drum, previous: *Drum) void {
+        std.mem.swap([]Catena, &self.surface, &previous.surface);
+    }
+
+    pub fn handle(self: *Drum, input: port_module.Input, port: *Port) port_module.Error!void {
         switch (input) {
-            .woken => {},
+            .woken, .obeyed => {},
             .directive => |bits| self.start(@bitCast(bits), port),
             .word => |delivery| {
                 self.link = delivery.word;

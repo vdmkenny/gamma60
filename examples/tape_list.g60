@@ -1,0 +1,73 @@
+* Lists the items of stock on the paper tape that tape_punch.g60 makes.
+* Run with --leba stock.ptp
+.origin 1000
+LEBA                                               0
+                                                   1
+   G0  1500                                        2
+ LIR     23   three rows of holes to a word        3
+  23     37R  no tape, or too little of it?        4
+  24     37R  a bad row?                           5
+TRAD                                               6
+                                                   7
+   G2    41R  the code of the tape                 8
+ GMIG         memories 0 to 63 of the matrix       9
+ GMID         and 64 to 127                       10
+ BPTP 07      paper tape to processing form       11
+   G0  1500                                       12
+   G1  1600                                       13
+   G2   171R  the cliches                         14
+ RCL                                              15
+ FIN                                              16
+   G0  1600                                       17
+COMP          each item: clear the line           18
+                                                  19
+   G0  2000                                       20
+ EFL     30                                       21
+TRAD          lay it out                          22
+                                                  23
+ TIPP                                             24
+   G1  2000                                       25
+   G2   183R                                      26
+ RCL                                              27
+ FIN                                              28
+IMPR                                              29
+                                                  30
+   G0  2000                                       31
+ IMP      1                                       32
+  DI    169R  any more?                           33
+  15     18R                                      34
+ DMF          end of file: the green lamp         35
+STOP                                              36
+LEBA                                              37
+                                                  38
+ DMI          incident: the red lamp              39
+STOP                                              40
+* The code of the tape, which is ours. Channels 1 to 6 hold a character in the internal
+* code and channel 8 its parity. Channel 7 marks the service codes: 100 to 117 announce
+* 0 to 15 figures, 120 ends a word, 121 also a line, and 177 cancels a row. Before the
+* bar is what a row of tape means (zone 7), after it what to punch (zone 8).
+.mic 0 SP|000 A|001 B|002 C|003 D|004 E|005 F|006 G|007
+.mic 8 H|010 I|011 J|012 K|013 L|014 M|015 N|016 O|017
+.mic 16 P|020 Q|021 R|022 S|023 T|024 U|025 V|026 W|027
+.mic 24 X|030 Y|031 Z|032 .|033 --|100 --|-- --|-- --|120
+.mic 32 0|040 1|041 2|042 3|043 4|044 5|045 6|046 7|047
+.mic 40 8|050 9|051 *|052 ,|053 ◇|054 -|055 £|056 $|057
+.mic 48 Δ|060 :|061 '|062 ×|063 %|064 <|065 >|066 /|067
+.mic 56 (|070 )|071 −|072 +|073 ≠|074 Π|075 Σ|076 □|077
+.mic 0 TBD0 TBD1 TBD2 TBD3 TBD4 TBD5 TBD6 TBD7
+.mic 8 TBD8 TBD9 TBD10 TBD11 TBD12 TBD13 TBD14 TBD15
+.mic 16 TBN TRC
+.mic 18 -- -- -- -- -- -- -- -- -- -- -- -- -- --
+.mic 32 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+.mic 48 -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+.mic 63 ANC
+* Two more items after the first, given twice as DI requires.
+.word 2
+.word 2
+.cliche MA TL 12 NS 5 0 TL 10 NS 4 8 TL 10
+.cliche MA TL 12 NS 5 0 TL 10 NS 4 8 TL 10
+.cliche MA TL 12 NS 5 0 TL 10 NS 4 8 TL 10 RP
+* Layout of an item.
+.cliche MA TL 12 SU
+.cliche NA EL 07 TL 03 SL 02
+.cliche NA CE TL 08 KU , TL 02 RP

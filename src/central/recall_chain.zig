@@ -7,7 +7,6 @@
 
 const catena = @import("../word/catena.zig");
 const Address = catena.Address;
-const Catena = catena.Catena;
 const journal = @import("journal.zig");
 
 pub const RecallChain = struct {

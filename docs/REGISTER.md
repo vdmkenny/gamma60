@@ -30,7 +30,7 @@ Sources: `manual_1961` p.36; `cours` p.66-67
 
 ### `priority-order`: order of the priority circuits
 
-**Emulator:** Card reader, card punch, printer, paper tape, drum, tape selector, arithmetic, transcoder, logic, comparator. The same order serves data and instruction requests, and ties go to the lower number.
+**Emulator:** Card reader and reader-punch, printer, paper tape, drum, tape selector, arithmetic, transcoder, logic, comparator. The same order serves data and instruction requests, and ties go to the lower number.
 
 The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Bull's patent of 1957 gives the reason for such an order: fast electronic units rank low because they would fill the channels, and tapes may rank high because a missed word is hard to recover. It ranks the Program Distributor below every element, but the course puts an element's instructions ahead of the data of less urgent ones, and it is followed. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.
 
@@ -107,6 +107,14 @@ Sources: `cours` p.144, p.150-151
 The course prints 46 for minus and 47 for plus. The full table of the 1961 manual has the pound and dollar signs there, and the signs at 58 and 59, with the card codes 9-8-2 and 9-8-3 that the course itself gives them.
 
 Sources: `manual_1961` p.16; `cours` p.84, p.104
+
+### `case-codes`: capitals and small letters on the way through the transcoder
+
+**Emulator:** Position 7 of an entry is the category of a character. When it changes, the transcoder adds a code: internal 29 for capitals and figures or 30 for small letters, or, towards tape, the character that the matrix has at 29 or 30. The internal case returns to capitals at the end of a word, that of the tape stays. These codes do not count in the length of a word.
+
+Pages 95 and 96 of the course contradict each other on which of 29 and 30 has the weight 64; the choice follows the names that they give to the codes. The patent puts the category in the tenth position, which the course keeps for special functions. That the added codes do not count follows from their being added by the transcoder, but no source says it.
+
+Sources: `cours` p.88, p.91, p.95-96; `patent_1959_transcoder` p.4
 
 ## Inferences
 
@@ -246,6 +254,86 @@ The course says: null translation between two positioning clichés, or between t
 
 Sources: `cours` p.109
 
+### `paper-tape-rows`: a row of holes in core and in a file
+
+**Emulator:** Three rows fill a word, the first in positions 17 to 24. Channel 1 is the lowest position of its eight and channel 8, the parity, the highest. A file has one byte for each row, laid out alike.
+
+The sources print three characters to a word, narrower tape completed to eight positions with blanks, and a parity that makes the holes odd in number, which the patent puts in the eighth channel. They do not print which end of the word comes first; the order is that of characters elsewhere in core. The file is ours.
+
+Sources: `cours` p.79; `manual_1961` p.43-45; `patent_1959_transcoder` p.4
+
+### `paper-tape-call`: what a call from a paper tape unit does
+
+**Emulator:** DMN lights a green lamp and DMI a red one. The next LIR or PBA waits until the operator has answered; other work goes on.
+
+The instruction tables print DMN for a normal request for handling and DMI for an incident, and nothing more. The effect is that of the same calls on the printer and the magnetic tapes.
+
+Sources: `instructions_fr` p.4; `cours` p.135, p.147-148
+
+### `tape-zones`: how the zones of the matrix serve paper tape
+
+**Emulator:** From tape, zones 1 to 4 are quarters with a change between their two halves; 5 and 6 pair quarters 1 with 2 and 3 with 4; 7 and 8 are all 128 memories on either side; 9 changes between those two. Towards tape, 1 to 4 have no change, 5, 6 and 9 choose the side by the case of the letter, and 7 and 8 add it as weight 64. Rows take odd parity in zones 7 to 9. Rows that fill up the last word are blank.
+
+The course prints the zones for reading. For punching it gives the quarter of 5 channels and the use of position 7, and the rest follows the same plan. Zone 9 towards tape is ours.
+
+Sources: `cours` p.93-96
+
+### `tape-word-end`: words on tape longer or shorter than their cliché
+
+**Emulator:** A word of characters is read up to its tabulation, also when the cliché is shorter; what is left over is dropped with mark 24. A decimal tabulation ends such a word too, and counts for the number after it. Tabulation where a number should begin means that the number is absent.
+
+The course says that a tabulation ends the word and that the transcoder fills up the length in the cliché with blanks. It does not treat words that are too long. If no tabulation ever comes, the transcoder reads on.
+
+Sources: `cours` p.92-93
+
+### `stray-cliche`: a cliché code on tape where none was foreseen
+
+**Emulator:** Marks 24 and 17, with the row in positions 1 to 8. The word is closed as if it had ended, and control returns to the programme at once.
+
+The course prints the marks and says that the programme deals with the code. When the transcoder stops is not said.
+
+Sources: `cours` p.92-93
+
+### `restart-datum`: layout and limits of the restart datum
+
+**Emulator:** Word 4 holds the number of bits in the output register, then in the input register, then the case and figure shifts of paper tape. A zone length of 0 or a word that is no address instruction raises mark 24. The datum is refused for work on cards. It is read and written word by word, and the dictated instruction takes the time that the Program Distributor needs for any other.
+
+The course prints the seven words and what each is for, but not the bits of word 4, nor any error. It describes paper tape and names magnetic tape blocks as another use. The registers would not hold a group of card columns.
+
+Sources: `cours` p.105-109
+
+### `card-cycle`: when the rows of a card are read or punched
+
+**Emulator:** A cycle lasts 200 ms. Its first 190 ms are 13 equal parts: at the end of each of the first 12 the four words of a row go to or from core, and after the last the marks go out. The other 10 ms are the programme's. A later directive starts a cycle at once.
+
+The course prints 300 cards a minute and about 1000 machine cycles between the marks and the next cycle. How the rows share the rest is not printed, nor what a late directive costs.
+
+Sources: `cours` p.122, p.128
+
+### `card-check`: what a failed check leads to
+
+**Emulator:** A card that differs from core raises mark 7 alone. The programme decides what follows. A check compares all 80 columns.
+
+The text gives mark 7 for a difference, but the table of marks passes from 6 to the incidents. Mark 24 groups the incidents, and the course treats a difference as something for the programme to handle by choosing a pocket.
+
+Sources: `cours` p.124-128
+
+### `card-magazines`: what the operator does with the magazines and stackers
+
+**Emulator:** Cards are loaded together, with the End of file button pressed. An empty magazine without it raises mark 24 at once and the track stands still. Magazine 2 never runs out of blank cards, and the stackers are emptied in time.
+
+The course prints both behaviours of an empty magazine. The capacities, 3,000 and 800 cards in the magazines and 2,700 and 700 in the stacker and pockets, are left to an operator who is taken to be attentive. The 1961 manual gives the stacker 2,800.
+
+Sources: `cours` p.124, p.127-128; `manual_1961` p.42-43
+
+### `card-transfers`: order of the words of a row
+
+**Emulator:** Row by row from 9 to 12, and within a row from the left group of columns to the right. A register ends 48 words further on.
+
+The course says that the four words of a line are fetched when the line has been read, and prints where each word stands. It does not say which of the four goes first.
+
+Sources: `cours` p.123-125
+
 ### `printer-cycle`: when in a turn of the drum the printer is free
 
 **Emulator:** A line is printed in the first turn that begins after its 30 words have arrived. The printer asks for its next instruction 31 ms before that turn ends, and the paper moves in the time left.
@@ -256,9 +344,9 @@ Sources: `cours` p.130, p.134; `manual_1961` p.45; `davous` p.27
 
 ### `second-paper`: the second paper drive
 
-**Emulator:** SDF counts for the time of the skip, but only the first paper is shown.
+**Emulator:** The second paper is an option that begins at a column of the line. At column 1 it lies over the first and both show the whole line; further on, each shows its own side. Without it SDF costs time only.
 
-The second drive was an option, for two forms side by side or one over the other. Both receive the same line of print.
+The second drive was an option, for two forms side by side or one over the other. Both receive the same line of print. Where the forms met was a matter of how the operator set the paper.
 
 Sources: `cours` p.130-134; `manual_1961` p.46-47
 
@@ -300,9 +388,9 @@ Sources: `cours` p.33-46; `maitre` technical page
 
 **Emulator:** Comparator 2 and drum n at 100 + n, as printed. The others are ours.
 
-Only these two are printed. Programs in code B name elements by family.
+Only these two are printed. Programs in code B name elements by family. LECT and PECT with the same number are one element, as the course says.
 
-Sources: `cours` p.51, plate 2
+Sources: `cours` p.51, p.126, plate 2
 
 ### `central-faults`: what the central unit does on a fault
 
@@ -376,9 +464,9 @@ Sources: `cours` p.88; `patent_1959_transcoder` p.7
 
 ### `mic-layout`: how a table in core fills the matrix for the interpretation of codes
 
-**Emulator:** Each word holds two codes of 10 bits, the first in positions 1 to 10 and the second in 11 to 20. Within a code come 7 bits of character, its parity, the parity of its address and the mark of a special function. Parity is 1 when the count of ones is even.
+**Emulator:** Each word holds two codes of 10 bits, the first in positions 1 to 10 and the second in 11 to 20. Within a code come 7 bits of character, its parity, the parity of its address and the mark of a special function. Parity is 1 when the count of ones is even. The address is counted within its half of the matrix.
 
-The course prints the order of the ten bits, and the patent of 1959 confirms two codes to an address and the special mark in the tenth position. Neither gives their place in the word or the sense of the parity, which is taken from the check digit of core. A memory whose parities are wrong raises mark 24.
+The course prints the order of the ten bits, and the patent of 1959 confirms two codes to an address and the special mark in the tenth position. Neither gives their place in the word or the sense of the parity, which is taken from the check digit of core. Counting within a half lets one table serve either. A memory whose parities are wrong raises mark 24.
 
 Sources: `cours` p.87, p.91; `davous` p.3; `patent_1959_transcoder` p.7-8
 
@@ -390,13 +478,77 @@ The course says that a certification code is injected before the first significa
 
 Sources: `cours` p.101
 
+### `paper-tape-marks`: marks of the paper tape units
+
+**Emulator:** The end of the tape, or no tape, gives marks 23 and 20. A bad row gives 24 and 22, a length of zero 24 and 21, a code without a meaning 24 and 18. The words read before the stop are in core, and a word cut short is filled up with blanks.
+
+The 1961 manual says that the reader stops at the end of the tape, and before the next character after a bad one, which is not sent. It does not say what the programme learns of it. Marks 23 and 20 are those of the end of a magnetic tape.
+
+Sources: `manual_1961` p.43-45; `cours` p.150-151
+
+### `paper-tape-speed`: starting and stopping the paper tape
+
+**Emulator:** The reader passes 300 rows a second and the punch 25, with nothing added at the start or the end of an order.
+
+The manual prints the two speeds only.
+
+Sources: `manual_1961` p.43, p.45
+
+### `paper-tape-backwards`: reading paper tape backwards
+
+**Emulator:** Not offered.
+
+The 1961 manual says that the reader works in both directions, but no table of instructions found has a directive for it.
+
+Sources: `manual_1961` p.43; `instructions_fr` p.4
+
+### `special-functions`: how the matrix writes a function that is no character
+
+**Emulator:** The seven positions of the character hold an argument in 1 to 4 and a function in 5 to 7: 1 tabulation, 2 tabulation with carriage return, 3 decimal tabulation with the count of figures as its argument, 4 cancelled row, 5 cliché code out of place, 6 change of half, 7 change of zone.
+
+The course names the functions and says what they do, and that position 10 of the entry marks them. It does not print their codes. A change that does not suit the zone raises mark 24.
+
+Sources: `cours` p.88-94; `patent_1959_transcoder` p.7-8
+
+### `decimal-tabulation`: the decimal tabulation that the transcoder punches
+
+**Emulator:** The character that the matrix has at 28, with the count of figures added in channels 1 to 4. Leading zeros are not punched or counted, and sign and exponent stand between the tabulation and the figures. More than 15 figures raise mark 24.
+
+The course prints the order of tabulation, sign, exponent and figures, and that the figures are in their true length. It does not say where the code of the tabulation comes from or how it tells the count.
+
+Sources: `cours` p.82-84, p.92
+
+### `matrix-notation`: writing a table for the matrix in code B
+
+**Emulator:** A pseudo-instruction .mic with a cell for each memory, such as A|101 or TBD6.
+
+Bull programmers would have punched such tables, but no source shows how they wrote them down.
+
+Sources: `cours` p.87-93
+
 ### `transcoder-missing`: parts of the transcoder not emulated
 
-**Emulator:** Paper tape (BPT, TBP), IBM cards (CET, CEM) and the restart datum (RCL with G, FIN with R) are refused by the assembler.
+**Emulator:** IBM cards (CET, CEM) are refused by the assembler.
 
-The restart datum and paper tape are described at length and can follow with the paper tape units; the codes of the special functions in the matrix are not printed. No Bull source prints the IBM card code or its pretranscoder.
+No Bull source prints the IBM card code or its pretranscoder.
 
-Sources: `cours` p.91-96, p.105-108
+Sources: `cours` p.89-91
+
+### `card-marks-ours`: a directive that a card unit cannot carry out
+
+**Emulator:** Nothing moves and marks 24 and 17 are raised. Choosing a pocket where no card stands does nothing.
+
+The course lists no mark for this. The units used here never jam, so marks 18 to 23 do not appear.
+
+Sources: `cours` p.128
+
+### `card-file`: how a deck of cards is kept in a file
+
+**Emulator:** Text, one card a line, in Bull's printed characters. A column that is no character is written as its rows in braces, with a point for row 11 and an asterisk for row 12.
+
+A convention of ours, so that decks can be written and read by hand.
+
+Sources: `manual_1961` p.16
 
 ### `skip-limit`: a skip of more than 255 lines
 

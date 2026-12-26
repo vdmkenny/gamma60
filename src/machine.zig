@@ -8,74 +8,19 @@ const CoreStore = @import("central/core_store.zig").CoreStore;
 const data = @import("central/data_distributor.zig");
 const element = @import("central/element.zig");
 const event_queue = @import("central/event_queue.zig");
+const instruction = @import("word/instruction.zig");
 const Journal = @import("central/journal.zig").Journal;
 const program = @import("central/program_distributor.zig");
 const ProgramDistributor = program.ProgramDistributor;
 const timing = @import("central/timing.zig");
 const Time = timing.Time;
+const catalogue = @import("units/catalogue.zig");
+const Kind = catalogue.Kind;
+const Unit = catalogue.Unit;
 const port_module = @import("units/port.zig");
 const Port = port_module.Port;
-
-const Arithmetic = @import("units/arithmetic.zig").Arithmetic;
-const Comparator = @import("units/comparator.zig").Comparator;
-const Desk = @import("units/desk.zig").Desk;
-const Drum = @import("units/drum.zig").Drum;
-const Logic = @import("units/logic.zig").Logic;
 const tape_drive = @import("units/tape_drive.zig");
-const Printer = @import("units/printer.zig").Printer;
-const Transcoder = @import("units/transcoder.zig").Transcoder;
-const TapeSelector = @import("units/tape_selector.zig").TapeSelector;
-const Paper = @import("media/paper.zig").Paper;
-const PaperTape = @import("media/paper_tape.zig").PaperTape;
 const Tape = @import("media/tape.zig").Tape;
-const Typescript = @import("media/typescript.zig").Typescript;
-
-pub const Unit = union(enum) {
-    arit: Arithmetic,
-    logi: Logic,
-    comp: Comparator,
-    trad: Transcoder,
-    tamb: Drum,
-    impr: Printer,
-    deru: TapeSelector,
-    pupi: Desk,
-
-    fn init(gpa: std.mem.Allocator, entry: Config.Entry, drives: *tape_drive.Bank) !Unit {
-        return switch (entry.kind) {
-            .arit => .{ .arit = .{} },
-            .logi => .{ .logi = .{} },
-            .comp => .{ .comp = .{} },
-            .tamb => .{ .tamb = try .init(gpa) },
-            .deru => .{ .deru = try .init(gpa, @intCast(entry.index), drives) },
-            .trad => .{ .trad = .{} },
-            .impr => .{ .impr = .init(gpa) },
-            .pupi => .{ .pupi = .init(gpa) },
-            .lect, .pect, .leba, .peba => error.UnitNotImplemented,
-        };
-    }
-
-    fn deinit(self: *Unit, gpa: std.mem.Allocator) void {
-        switch (self.*) {
-            inline .tamb, .deru => |*unit| unit.deinit(gpa),
-            inline .impr, .pupi => |*unit| unit.deinit(),
-            .arit, .logi, .comp, .trad => {},
-        }
-    }
-
-    fn handle(self: *Unit, input: port_module.Input, port: *Port) std.mem.Allocator.Error!void {
-        switch (self.*) {
-            inline .deru, .impr, .pupi => |*unit| try unit.handle(input, port),
-            inline else => |*unit| unit.handle(input, port),
-        }
-    }
-
-    fn presence(self: Unit) program.Presence {
-        return switch (self) {
-            .arit, .logi, .trad => .takes_none,
-            .comp, .tamb, .deru, .impr, .pupi => .takes_operand,
-        };
-    }
-};
 
 pub const Element = struct {
     /// Position of its unit in `Machine.units`.
@@ -86,6 +31,8 @@ pub const Element = struct {
     qualitative: Catena = .blank,
     /// Between a directive and the request that follows it.
     working: bool = false,
+    /// An instruction that waits for the Program Distributor, with its address.
+    dictated: ?struct { instruction: instruction.RegisterInstruction, origin: Address } = null,
 };
 
 /// What to build, readable from a ZON file.
@@ -98,16 +45,17 @@ pub const Config = struct {
         .{ .kind = .logi },
         .{ .kind = .trad },
         .{ .kind = .pupi },
+        .{ .kind = .pect, .index = 1 },
         .{ .kind = .impr },
+        .{ .kind = .leba },
+        .{ .kind = .peba },
         .{ .kind = .tamb, .index = 1 },
         .{ .kind = .tamb, .index = 2 },
         .{ .kind = .deru, .index = 1 },
     },
 
-    pub const Entry = struct { kind: element.Kind, index: u7 = 0 };
+    pub const Entry = struct { kind: Kind, index: u7 = 0 };
 };
-
-const desk_number = element.Kind.pupi.number(0) catch unreachable;
 
 /// Interpretation takes 6 cycles from request to usable directive [cours p.120],
 /// of which reading the instruction takes 3 (`interpretation-time`).
@@ -143,7 +91,7 @@ pub const Machine = struct {
     pub const Error = CoreStore.Error || program.Error || std.mem.Allocator.Error || error{ElementBusy};
 
     /// What the Program Distributor is doing.
-    const Activity = enum { idle, selecting, stepping, leaving };
+    const Activity = enum { idle, selecting, stepping, obeying, leaving };
 
     const Event = union(enum) {
         unit: struct { number: element.Number, input: port_module.Input },
@@ -193,7 +141,7 @@ pub const Machine = struct {
             try self.installed.append(self.gpa, number);
             self.elements[number] = .{ .unit = unit, .side = @intCast(side) };
         }
-        self.units.appendAssumeCapacity(try .init(self.gpa, entry, self.drives));
+        self.units.appendAssumeCapacity(try .init(entry.kind, .{ .gpa = self.gpa, .index = entry.index, .drives = self.drives }));
         for (0..entry.kind.sides()) |side| {
             const number = try entry.kind.unitNumber(entry.index, @intCast(side));
             self.presence[number] = self.units.items[unit].presence();
@@ -201,7 +149,7 @@ pub const Machine = struct {
     }
 
     pub fn deinit(self: *Machine) void {
-        for (self.units.items) |*unit| unit.deinit(self.gpa);
+        for (self.units.items) |*unit| unit.deinit();
         self.units.deinit(self.gpa);
         self.installed.deinit(self.gpa);
         self.drives.deinit();
@@ -225,70 +173,48 @@ pub const Machine = struct {
         drive.tape = tape;
     }
 
-    /// Takes over the tapes of a machine about to be discarded, rewound.
-    pub fn takeTapes(self: *Machine, previous: *Machine) void {
+    /// Takes over what the operator has loaded and set on a machine about to be
+    /// discarded, which must have been built alike.
+    pub fn takeMedia(self: *Machine, previous: *Machine) void {
         std.mem.swap(tape_drive.Bank, self.drives, previous.drives);
         self.drives.restart();
+        for (self.units.items, previous.units.items) |*unit, *old| unit.takeMedia(old);
     }
 
-    /// Takes over what a machine about to be discarded holds without power: core,
-    /// drums and paper. Both must have been built alike.
+    /// Takes over what such a machine holds without power.
     pub fn takeStores(self: *Machine, previous: *Machine) void {
         std.mem.swap(CoreStore, &self.core, &previous.core);
-        for (self.units.items, previous.units.items) |*unit, *old| switch (unit.*) {
-            .tamb => |*new| std.mem.swap([]Catena, &new.surface, &old.tamb.surface),
-            .impr => |*new| std.mem.swap(Paper, &new.paper, &old.impr.paper),
-            .pupi => |*new| std.mem.swap(Typescript, &new.log, &old.pupi.log),
-            .arit, .logi, .comp, .trad, .deru => {},
-        };
-    }
-
-    /// Takes over what the operator has set on the desk of a machine about to be
-    /// discarded: its paper tapes and switches.
-    pub fn takeDeskSettings(self: *Machine, previous: *Machine) void {
-        const new = self.desk() orelse return;
-        const old = previous.desk().?;
-        std.mem.swap(PaperTape, &new.reader, &old.reader);
-        std.mem.swap(PaperTape, &new.punched, &old.punched);
-        new.reader_on = old.reader_on;
-        new.punch_on = old.punch_on;
-        new.switches = old.switches;
+        for (self.units.items, previous.units.items) |*unit, *old| unit.takeStores(old);
     }
 
     /// The operator has finished with a drive. Orders may have been waiting for it.
     pub fn closeDoor(self: *Machine, number: tape_drive.Number) Error!void {
         self.drives.at(number).closeDoor(self.now);
         for (self.installed.items) |present| {
-            if (element.Kind.ofNumber(present) == .deru and self.elements[present].?.side == 0) try self.wake(present);
+            if (Kind.ofNumber(present) == .deru and self.elements[present].?.side == 0) try self.wake(present);
         }
     }
 
-    /// The operator presses the start button of a printer.
+    /// The operator presses the start button of a unit that has one.
     pub fn pressStart(self: *Machine, number: element.Number) Error!void {
-        self.unitOf(number).?.impr.pressStart();
-        try self.wake(number);
+        if (self.unitOf(number).?.pressStart()) try self.wake(number);
     }
 
-    /// The desk's typewriter and paper tape, if the machine has them.
-    pub fn desk(self: *Machine) ?*Desk {
-        const unit = self.unitOf(desk_number) orelse return null;
-        return &unit.pupi;
+    /// The number of the first unit of this type.
+    pub fn find(self: *Machine, comptime Wanted: type) ?element.Number {
+        for (self.installed.items) |number| {
+            if (self.unitOf(number).?.as(Wanted) != null) return number;
+        }
+        return null;
     }
 
-    /// The operator strikes a key of the typewriter. False if it had no effect.
-    pub fn strike(self: *Machine, key: Desk.Key) Error!bool {
-        const accepted = try self.desk().?.strike(key);
-        if (accepted and key == .end_of_line) try self.wake(desk_number);
-        return accepted;
+    /// The first unit of this type.
+    pub fn first(self: *Machine, comptime Wanted: type) ?*Wanted {
+        return self.unitOf(self.find(Wanted) orelse return null).?.as(Wanted);
     }
 
-    /// The operator starts or stops the desk's paper tape reader.
-    pub fn switchReader(self: *Machine, on: bool) Error!void {
-        self.desk().?.reader_on = on;
-        try self.wake(desk_number);
-    }
-
-    fn wake(self: *Machine, number: element.Number) Error!void {
+    /// Tells a unit that something outside the machine has changed.
+    pub fn wake(self: *Machine, number: element.Number) Error!void {
         try self.schedule(0, .elapsed, .{ .unit = .{ .number = number, .input = .woken } });
     }
 
@@ -347,6 +273,11 @@ pub const Machine = struct {
             .select_request => {
                 if (self.intervention) |address| return self.launch(address);
                 const number = self.mostUrgentRequest();
+                if (self.elements[number].?.dictated != null) {
+                    self.program_distributor.listen(number);
+                    self.begin(.obeying);
+                    return self.transact();
+                }
                 try self.program_distributor.serve(number, self.elements[number].?.qualitative);
                 self.begin(.stepping);
                 try self.transact();
@@ -369,6 +300,14 @@ pub const Machine = struct {
             .wait => |waiting| try self.schedule(waiting.duration, .elapsed, .{
                 .unit = .{ .number = number, .input = .{ .elapsed = waiting.label } },
             }),
+            .dictate => |dictation| {
+                self.elements[number].?.dictated = .{
+                    .instruction = dictation.instruction,
+                    .origin = self.registers[number][dictation.register] -% 1,
+                };
+                self.program_distributor.requests.set(number);
+                try self.attendRequests();
+            },
             .finish => |qualitative| {
                 const present = &self.elements[number].?;
                 present.qualitative = qualitative;
@@ -389,7 +328,7 @@ pub const Machine = struct {
     fn requestTransfer(self: *Machine, number: element.Number, access: Port.Access, operation: data.Request.Operation) Error!void {
         try self.submit(.{
             .element = number,
-            .kind = .ofNumber(number),
+            .rank = rankOf(number),
             .target = .{ .register = .{ .index = access.register, .step = access.step, .stream = access.stream } },
             .operation = operation,
         });
@@ -435,12 +374,20 @@ pub const Machine = struct {
     /// keeps its effects only if it completes.
     fn transact(self: *Machine) Error!void {
         var attempt = self.program_distributor;
-        const origin = attempt.current;
+        const around: ProgramDistributor.Surroundings = .{
+            .elements = &self.presence,
+            .registers = &self.registers[attempt.serving],
+        };
+        var origin = attempt.current;
+        var word: ?Catena = null;
         const result = switch (self.activity) {
-            .stepping => attempt.step(&self.journal, .{
-                .elements = &self.presence,
-                .registers = &self.registers[attempt.serving],
-            }),
+            .stepping => attempt.step(&self.journal, around),
+            .obeying => blk: {
+                const dictated = self.elements[attempt.serving].?.dictated.?;
+                origin = dictated.origin;
+                word = (instruction.Instruction{ .register = dictated.instruction }).encode();
+                break :blk attempt.obey(&self.journal, around, origin, dictated.instruction);
+            },
             .leaving => attempt.leaveSequence(&self.journal),
             .idle, .selecting => unreachable,
         };
@@ -454,7 +401,7 @@ pub const Machine = struct {
             .instruction = .{
                 .address = origin,
                 // The first word an instruction reads is itself.
-                .word = self.journal.answered[0],
+                .word = word orelse self.journal.answered[0],
                 .outcome = outcome,
             },
         });
@@ -469,7 +416,7 @@ pub const Machine = struct {
         const serving = self.program_distributor.serving;
         return .{
             .element = serving,
-            .kind = .ofNumber(serving),
+            .rank = rankOf(serving),
             .target = .{ .program = access.address },
             .operation = access.operation,
         };
@@ -478,10 +425,10 @@ pub const Machine = struct {
     fn conclude(self: *Machine, outcome: program.Outcome) Error!void {
         const serving = self.program_distributor.serving;
         switch (outcome) {
-            .proceed => return self.proceedWith(.stepping),
+            .proceed => return self.stepOn(serving),
             .load_register => |loading| {
                 self.registers[serving][loading.index] = loading.value;
-                return self.proceedWith(.stepping);
+                return self.stepOn(serving);
             },
             .directive => |characteristic| {
                 const present = &self.elements[serving].?;
@@ -498,6 +445,14 @@ pub const Machine = struct {
                 try self.attendRequests();
             },
         }
+    }
+
+    /// The next instruction of the sequence, unless this one was dictated.
+    fn stepOn(self: *Machine, serving: element.Number) Error!void {
+        if (self.activity != .obeying) return self.proceedWith(.stepping);
+        self.elements[serving].?.dictated = null;
+        try self.deliver(serving, .obeyed);
+        return self.proceedWith(.leaving);
     }
 
     fn proceedWith(self: *Machine, activity: Activity) Error!void {
@@ -522,8 +477,9 @@ pub const Machine = struct {
         return best;
     }
 
-    fn rankOf(number: element.Number) u4 {
-        return element.Kind.ofNumber(number).?.rank();
+    /// Sequences without an element come last.
+    fn rankOf(number: element.Number) data.Rank {
+        return if (Kind.ofNumber(number)) |kind| kind.rank() else data.lowest_rank;
     }
 
     fn schedule(self: *Machine, delay: Time, phase: event_queue.Phase, event: Event) Error!void {
@@ -534,8 +490,6 @@ pub const Machine = struct {
         if (self.observer) |observer| observer.notify(observer.context, self, note);
     }
 };
-
-const instruction = @import("word/instruction.zig");
 
 /// A random instruction, valid often enough to get somewhere.
 fn randomWord(random: std.Random) Catena {

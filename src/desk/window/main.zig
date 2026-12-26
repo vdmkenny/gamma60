@@ -18,14 +18,14 @@ const parameters = clap.parseParamsComptime(
     \\-h, --help             Print this text.
     \\-m, --machine <path>   ZON file describing the machine to build.
     \\-l, --language <lang>  en or fr. [default: en]
-    \\-T, --tape <mounting>... Put a tape file on a drive, as in 5=stock.tap. Repeatable.
-    \\-p, --protect <drive>... Forbid recording on this drive. Repeatable.
     \\-r, --reader <path>    Put this text in the desk's reader as a paper tape.
     \\-P, --punch <path>     Write what the desk has punched to this file at the end.
+    \\
+++ command_line.media_options ++
     \\<path>
     \\
 );
-const parsers = .{ .path = clap.parsers.string, .lang = clap.parsers.enumeration(Language), .mounting = command_line.Mounting.parse, .drive = command_line.parseDrive };
+const parsers = .{ .path = clap.parsers.string, .lang = clap.parsers.enumeration(Language), .mounting = command_line.Mounting.parse, .drive = command_line.parseDrive, .n = command_line.parseChannels, .column = command_line.parseColumn };
 
 const gl_major = 3;
 const gl_minor = 3;
@@ -52,8 +52,7 @@ pub fn main(init: std.process.Init) !void {
 
     var control: Control = try .init(init.gpa, config, program);
     defer control.deinit();
-    try command_line.mountTapes(init.gpa, init.io, &control.machine, parsed.args.tape, parsed.args.protect);
-    if (parsed.args.reader) |path| try command_line.loadReader(init.gpa, init.io, &control.machine, path);
+    try command_line.loadMedia(init.gpa, init.io, &control.machine, parsed.args);
     // Without a programme the operator starts from a machine switched off.
     if (parsed.positionals[0] == null) try control.switchOff() else try control.reset();
     var desk: Desk = .{ .control = &control, .spoken = parsed.args.language orelse .en };
@@ -88,7 +87,7 @@ pub fn main(init: std.process.Init) !void {
         if (size[0] > 0 and size[1] > 0) try showFrame(&desk, window, fonts, size);
         window.swapBuffers();
     }
-    try command_line.saveTapes(init.io, &control.machine, parsed.args.tape);
+    try command_line.saveMedia(arena, init.io, &control.machine, parsed.args);
     if (parsed.args.punch) |path| try command_line.savePunched(init.io, &control.machine, path);
 }
 

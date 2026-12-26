@@ -10,6 +10,11 @@ const zgui = @import("zgui");
 const control_module = gamma60.control;
 const Control = control_module.Control;
 const element = gamma60.element;
+const Kind = gamma60.catalogue.Kind;
+const CardUnit = gamma60.card_unit.CardUnit;
+const DeskUnit = gamma60.desk.Desk;
+const Printer = gamma60.printer.Printer;
+const paper_tape_units = gamma60.paper_tape_units;
 const listing = gamma60.listing;
 const paper_module = gamma60.paper;
 const typescript = gamma60.typescript;
@@ -82,6 +87,8 @@ pub const Desk = struct {
     listing_top: ?Address = null,
     /// First line of the paper shown, null to follow the printing.
     paper_top: ?usize = null,
+    /// The printer's second paper is shown.
+    second_paper: bool = false,
     /// The operator chose to type. The keyboard also types whenever the machine
     /// waits for an order.
     typing: bool = false,
@@ -106,12 +113,12 @@ pub const Desk = struct {
         try self.showPrinter(panel, .{ .x = 432, .y = 120, .w = 756, .h = 324 });
         try self.showTypewriter(panel, .{ .x = 432, .y = 460, .w = 610, .h = 280 });
         try self.showProgrammeLamps(panel, .{ .x = 1058, .y = 460, .w = 130, .h = 280 });
-        self.showUnits(panel, .{ .x = 1204, .y = 120, .w = 380, .h = 400 });
-        self.showRegisters(panel, .{ .x = 1204, .y = 536, .w = 380, .h = 262 });
+        self.showUnits(panel, .{ .x = 1204, .y = 120, .w = 380, .h = 390 });
+        self.showRegisters(panel, .{ .x = 1204, .y = 526, .w = 380, .h = 244 });
         self.showCore(panel, .{ .x = 16, .y = 756, .w = 656, .h = 188 });
         self.showSwitches(panel, .{ .x = 688, .y = 756, .w = 124, .h = 188 });
         self.showDistributor(panel, .{ .x = 828, .y = 756, .w = 360, .h = 188 });
-        try self.showDrives(panel, .{ .x = 1204, .y = 814, .w = 380, .h = 130 });
+        try self.showDrives(panel, .{ .x = 1204, .y = 786, .w = 380, .h = 158 });
         self.showFoot(panel);
     }
 
@@ -136,7 +143,7 @@ pub const Desk = struct {
     }
 
     fn awaitsOrder(self: *const Desk) bool {
-        const desk = self.control.machine.desk() orelse return false;
+        const desk = self.control.machine.first(DeskUnit) orelse return false;
         return desk.awaitsOperator();
     }
 
@@ -260,7 +267,11 @@ pub const Desk = struct {
         });
         if (control.state == .at_rest) {
             if (self.awaitsOrder()) return names.waits_typewriter;
-            if (self.printerNumber()) |number| if (self.printer(number).lamp != .off) return names.waits_printer;
+            for (control.machine.units.items) |unit| if (unit.lamp() != .off) return switch (unit) {
+                .lect, .pect => names.waits_cards,
+                .leba, .peba => names.waits_paper_tape,
+                else => names.waits_printer,
+            };
             for (&control.machine.drives.drives) |*drive| if (drive.lamp != .off) return names.waits_drive;
             return print(buffer, "{s} {s}", .{ names.nothing_left, names.start_again });
         }
@@ -342,7 +353,7 @@ pub const Desk = struct {
     }
 
     /// The element of the nearest cut above, for which directives are written.
-    fn elementAt(self: *const Desk, address: Address) ?element.Kind {
+    fn elementAt(self: *const Desk, address: Address) ?Kind {
         const first = self.control.entry orelse return null;
         var above = address;
         while (above > first) {
@@ -353,17 +364,6 @@ pub const Desk = struct {
         return null;
     }
 
-    fn printerNumber(self: *const Desk) ?element.Number {
-        for (self.control.machine.installed.items) |number| {
-            if (element.Kind.ofNumber(number) == .impr) return number;
-        }
-        return null;
-    }
-
-    fn printer(self: *const Desk, number: element.Number) *gamma60.printer.Printer {
-        return &self.control.machine.unitOf(number).?.impr;
-    }
-
     /// The paper, as large as what is on it allows, with the end of each sheet
     /// marked.
     fn showPrinter(self: *Desk, panel: *const Panel, area: Rect) !void {
@@ -372,10 +372,10 @@ pub const Desk = struct {
         const sheet: Rect = .{ .x = area.x + 12, .y = area.y + 42, .w = area.w - 24, .h = area.h - 84 };
         panel.fill(sheet, color.paper, 1);
         const margin = 14;
-        const number = self.printerNumber() orelse
+        const machine = self.control.machine.first(Printer) orelse
             return panel.engrave(.{ sheet.x + margin, sheet.y + margin }, 17, color.faint_ink, .left, names.no_printer);
-        const machine = self.printer(number);
-        const impressions = machine.paper.impressions.items;
+        const paper = if (machine.second) |*second| (if (self.second_paper) &second.paper else &machine.paper) else &machine.paper;
+        const impressions = paper.impressions.items;
         if (impressions.len == 0) panel.engrave(.{ sheet.x + margin, sheet.y + margin }, 17, color.faint_ink, .left, names.nothing_printed);
 
         var columns: usize = 60;
@@ -383,7 +383,7 @@ pub const Desk = struct {
         const size = @min(18, (sheet.w - 2 * margin) / (panel_module.typewriter_pitch * @as(f32, @floatFromInt(columns))));
         const line_height = size * 1.15;
         const visible: usize = @intFromFloat((sheet.h - margin) / line_height);
-        const top = self.paper_top orelse (machine.paper.line + 1) -| visible;
+        const top = self.paper_top orelse (paper.line + 1) -| visible;
         for (1..visible) |index| {
             if ((top + index) % paper_module.sheet_lines != 0) continue;
             const y = sheet.y + margin / 2 + @as(f32, @floatFromInt(index)) * line_height;
@@ -403,13 +403,19 @@ pub const Desk = struct {
             .on => self.paper_top = top + visible - 2,
             .follow => self.paper_top = null,
         }
+        if (machine.second != null) {
+            if (self.button(panel, .{ .x = area.x + 378, .y = y, .w = 100, .h = 24 }, names.second_paper, .{ .tint = color.button, .lit = self.second_paper, .hint = .second_paper })) {
+                self.second_paper = !self.second_paper;
+                self.paper_top = null;
+            }
+        }
         // The call for the operator, and the button that answers it [cours p.135].
-        if (machine.lamp != .off) {
+        if (machine.call.lamp != .off) {
             const right = area.x + area.w - 12;
-            panel.lamp(.{ right - 130, y + 12 }, 7, true, callStyle(machine.lamp));
+            panel.lamp(.{ right - 130, y + 12 }, 7, true, callStyle(machine.call.lamp));
             panel.engrave(.{ right - 146, y + 3 }, 16, color.ink, .right, names.printer_calls);
             if (self.button(panel, .{ .x = right - 112, .y = y, .w = 112, .h = 24 }, names.printer_start, .{ .tint = color.button, .hint = .printer_start })) {
-                try self.control.pressStart(number);
+                try self.control.pressStart(self.control.machine.find(Printer).?);
             }
         }
     }
@@ -421,7 +427,7 @@ pub const Desk = struct {
         self.plate(panel, area, names.typewriter, .typewriter);
         const sheet: Rect = .{ .x = area.x + 12, .y = area.y + 42, .w = area.w - 24, .h = area.h - 84 };
         panel.fill(sheet, color.paper, 1);
-        const desk = self.control.machine.desk() orelse
+        const desk = self.control.machine.first(DeskUnit) orelse
             return panel.engrave(.{ sheet.x + 14, sheet.y + 14 }, 17, color.faint_ink, .left, names.no_typewriter);
         if (panel.pressed) self.typing = panel.over(sheet);
         const typing = self.takesTyping();
@@ -479,7 +485,7 @@ pub const Desk = struct {
     fn showProgrammeLamps(self: *Desk, panel: *const Panel, area: Rect) !void {
         const names = self.text();
         self.plate(panel, area, names.programme_lamps, .programme_lamps);
-        const lamps: [8]u8 = if (self.control.machine.desk()) |desk| desk.lamps else @splat(0);
+        const lamps: [8]u8 = if (self.control.machine.first(DeskUnit)) |desk| desk.lamps else @splat(0);
         for (lamps, 0..) |row, index| {
             const y = area.y + 50 + @as(f32, @floatFromInt(index)) * 21;
             const digit = [1]u8{'1' + @as(u8, @intCast(index))};
@@ -501,7 +507,7 @@ pub const Desk = struct {
     fn showSwitches(self: *Desk, panel: *const Panel, area: Rect) void {
         const names = self.text();
         self.plate(panel, area, names.switches, .switches);
-        const desk = self.control.machine.desk() orelse return;
+        const desk = self.control.machine.first(DeskUnit) orelse return;
         for (&desk.switches, 0..) |*set, index| {
             const x = area.x + 38 + @as(f32, @floatFromInt(index % 2)) * 48;
             const y = area.y + 60 + @as(f32, @floatFromInt(index / 2)) * 46;
@@ -533,10 +539,11 @@ pub const Desk = struct {
             const y = chart.y + pitch * @as(f32, @floatFromInt(index));
             const present = machine.elements[number].?;
             const next = machine.program_distributor.sequences[number].next;
-            panel.lamp(.{ area.x + 22, y + 16 }, 6, present.working, .on_plate);
+            panel.lamp(.{ area.x + 22, y + @min(16, pitch / 2) }, 6, present.working, .on_plate);
             var buffer: [96]u8 = undefined;
-            panel.engrave(.{ area.x + 38, y + 2 }, 18, color.ink, .left, self.unitName(&buffer, number));
-            panel.engrave(.{ area.x + 38, y + 20 }, 14, color.faint_ink, .left, self.unitState(&buffer, present, next));
+            const size = @min(18, pitch * 0.55);
+            panel.engrave(.{ area.x + 38, y + 1 }, size, color.ink, .left, self.unitName(&buffer, number));
+            panel.engrave(.{ area.x + 38, y + 1 + size }, @min(14, pitch * 0.44), color.faint_ink, .left, self.unitState(&buffer, present, next));
             for (self.control.works.items) |work| {
                 if (work.number != number) continue;
                 const left = xAt(chart, origin, span, work.begin);
@@ -554,8 +561,10 @@ pub const Desk = struct {
 
     /// With its number where there can be several.
     fn unitName(self: *const Desk, buffer: []u8, number: element.Number) []const u8 {
-        const identity = element.Kind.Identity.ofNumber(number) orelse return "";
-        const name = language.of(self.text().elements, identity.kind);
+        const identity = Kind.identityOf(number) orelse return "";
+        // A card reader and a reader-punch have the same numbers.
+        const kind = if (self.control.machine.unitOf(number)) |unit| std.meta.activeTag(unit.*) else identity.kind;
+        const name = language.of(self.text().elements, kind);
         return if (identity.index == 0) name else print(buffer, "{s} {d}", .{ name, identity.index });
     }
 
@@ -685,8 +694,13 @@ pub const Desk = struct {
 
     /// Each drive with a tape: its call lamp, a button that stands for shutting its
     /// door [cours p.148], lit while the tape runs, and how far the tape has run.
-    fn showDrives(self: *Desk, panel: *const Panel, area: Rect) !void {
-        self.plate(panel, area, self.text().tape_drives, .drives);
+    fn showDrives(self: *Desk, panel: *const Panel, whole: Rect) !void {
+        self.plate(panel, whole, self.text().tape_drives, .drives);
+        const paper_tape_height = 28;
+        try self.showPaperTape(panel, .{ .x = whole.x, .y = whole.y + 38, .w = whole.w, .h = paper_tape_height });
+        try self.showCards(panel, .{ .x = whole.x, .y = whole.y + 38 + paper_tape_height, .w = whole.w, .h = paper_tape_height });
+        const media_height = 2 * paper_tape_height;
+        const area: Rect = .{ .x = whole.x, .y = whole.y + media_height, .w = whole.w, .h = whole.h - media_height };
         const per_row = 6;
         const drives = &self.control.machine.drives.drives;
         var mounted_count: usize = 0;
@@ -713,6 +727,58 @@ pub const Desk = struct {
             panel.fill(.{ .x = door.x, .y = y + height, .w = door.w, .h = 3 }, color.plate_edge, 0);
             panel.fill(.{ .x = door.x, .y = y + height, .w = door.w * run, .h = 3 }, color.red, 0);
         }
+    }
+
+    /// The first paper tape reader and punch: their call lamps, a button for each that
+    /// answers, how far the tape has been read and how much was punched.
+    fn showPaperTape(self: *Desk, panel: *const Panel, area: Rect) !void {
+        const names = self.text();
+        const machine = &self.control.machine;
+        const half = area.w / 2;
+        const button_width = 92;
+        if (machine.first(paper_tape_units.Reader)) |reader| {
+            const face: Rect = .{ .x = area.x + 31, .y = area.y, .w = button_width, .h = 24 };
+            try self.showCaller(panel, face, paper_tape_units.Reader, .paper_tape);
+            const rows = reader.tape.rows.items.len;
+            const strip: Rect = .{ .x = face.x + face.w + 8, .y = area.y + 8, .w = half - button_width - 49, .h = 8 };
+            const run = if (rows == 0) 0 else @as(f32, @floatFromInt(reader.tape.position)) / @as(f32, @floatFromInt(rows));
+            panel.fill(strip, color.paper, 1);
+            panel.fill(.{ .x = strip.x, .y = strip.y, .w = strip.w * run, .h = strip.h }, color.red, 1);
+            panel.outline(strip, color.plate_edge, 1, 1);
+        }
+        if (machine.first(paper_tape_units.Punch)) |punch| {
+            const face: Rect = .{ .x = area.x + half + 19, .y = area.y, .w = button_width, .h = 24 };
+            try self.showCaller(panel, face, paper_tape_units.Punch, .paper_tape);
+            var buffer: [32]u8 = undefined;
+            panel.engrave(.{ face.x + face.w + 8, area.y + 4 }, 14, color.ink, .left, print(&buffer, "{d} {s}", .{ punch.tape.rows.items.len, names.tape_punched }));
+        }
+    }
+
+    /// The first card unit: its call lamp, a button that answers, and where its cards
+    /// are.
+    fn showCards(self: *Desk, panel: *const Panel, area: Rect) !void {
+        const names = self.text();
+        const machine = &self.control.machine;
+        const unit = machine.first(CardUnit) orelse return;
+        const face: Rect = .{ .x = area.x + 31, .y = area.y, .w = 92, .h = 24 };
+        try self.showCaller(panel, face, CardUnit, .cards);
+        var buffer: [96]u8 = undefined;
+        panel.engrave(.{ face.x + face.w + 8, area.y + 4 }, 14, color.ink, .left, print(&buffer, "{d} {s}   {d} {s}   {d} {s}", .{
+            unit.magazine.remaining(),                                           names.cards_to_read,
+            unit.stackers[0].cards.items.len,                                    names.cards_stacked,
+            unit.stackers[1].cards.items.len + unit.stackers[2].cards.items.len, names.cards_in_pockets,
+        }));
+    }
+
+    /// The call lamp of the first unit of this type, and a button that answers it.
+    fn showCaller(self: *Desk, panel: *const Panel, face: Rect, comptime Unit: type, hint: Hint) !void {
+        const machine = &self.control.machine;
+        const number = machine.find(Unit).?;
+        const unit = machine.unitOf(number).?;
+        const lamp = unit.lamp();
+        panel.lamp(.{ face.x - 11, face.y + face.h / 2 }, 5, lamp != .off, callStyle(lamp));
+        const name = language.of(self.text().elements, @as(Kind, unit.*));
+        if (self.button(panel, face, name, .{ .tint = color.button, .live = lamp != .off, .hint = hint })) try self.control.pressStart(number);
     }
 
     /// Below the plates: the speed, the languages, and the explanation, which goes

@@ -20,12 +20,16 @@ pub const read_cycles = 3;
 /// EFL and TRR [cours p.78].
 pub const write_cycles = 1;
 
+/// Place in the order of priority, 0 first.
+pub const Rank = u4;
+pub const lowest_rank = std.math.maxInt(Rank);
+
 /// Which of an element's own transfers a delivery answers.
 pub const Stream = u3;
 
 pub const Request = struct {
     element: element.Number,
-    kind: ?element.Kind,
+    rank: Rank,
     target: Target,
     operation: Operation,
 
@@ -35,14 +39,13 @@ pub const Request = struct {
         /// The Program Distributor working for `element`, with its own address.
         program: Address,
         /// The element itself, through one of its registers.
-        register: struct { index: u2, step: i4, stream: Stream },
+        register: struct { index: u2, step: i8, stream: Stream },
     };
 
     /// An element's data comes before instructions fetched for an element of the
-    /// same family, and after those fetched for a more urgent one [cours p.6].
+    /// same rank, and after those fetched for a more urgent one [cours p.6].
     fn urgency(self: Request) u8 {
-        const rank: u8 = if (self.kind) |kind| kind.rank() else std.math.maxInt(u4);
-        return rank * 2 + @intFromBool(self.target == .program);
+        return @as(u8, self.rank) * 2 + @intFromBool(self.target == .program);
     }
 };
 
@@ -96,7 +99,7 @@ pub const DataDistributor = struct {
     }
 
     /// Advances a register and returns the address it held.
-    fn step(register: *Address, amount: i4) Address {
+    fn step(register: *Address, amount: i8) Address {
         defer register.* +%= @bitCast(@as(i15, amount));
         return register.*;
     }
@@ -117,10 +120,10 @@ test "one transfer at a time, most urgent first" {
     defer distributor.deinit(gpa);
 
     const own: Request.Target = .{ .register = .{ .index = 0, .step = 1, .stream = 0 } };
-    try distributor.submit(gpa, .{ .element = 1, .kind = .arit, .target = own, .operation = .read });
-    try distributor.submit(gpa, .{ .element = 1, .kind = .arit, .target = .{ .program = 9 }, .operation = .read });
-    try distributor.submit(gpa, .{ .element = 10, .kind = .lect, .target = .{ .program = 9 }, .operation = .read });
-    try distributor.submit(gpa, .{ .element = 102, .kind = .tamb, .target = own, .operation = .{ .write = .ones } });
+    try distributor.submit(gpa, .{ .element = 1, .rank = 2, .target = own, .operation = .read });
+    try distributor.submit(gpa, .{ .element = 1, .rank = 2, .target = .{ .program = 9 }, .operation = .read });
+    try distributor.submit(gpa, .{ .element = 10, .rank = 0, .target = .{ .program = 9 }, .operation = .read });
+    try distributor.submit(gpa, .{ .element = 102, .rank = 1, .target = own, .operation = .{ .write = .ones } });
 
     const expected = [_]struct { element.Number, std.meta.Tag(Request.Target) }{
         .{ 10, .program }, .{ 102, .register }, .{ 1, .register }, .{ 1, .program },

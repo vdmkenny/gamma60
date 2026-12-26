@@ -104,9 +104,8 @@ pub const Control = struct {
     fn renew(self: *Control, stores: enum { cleared, kept }) !void {
         var machine: Machine = try .init(self.gpa, self.config);
         if (stores == .kept) machine.takeStores(&self.machine);
-        machine.takeTapes(&self.machine);
-        machine.takeDeskSettings(&self.machine);
-        if (stores == .cleared) if (machine.desk()) |desk| {
+        machine.takeMedia(&self.machine);
+        if (stores == .cleared) if (machine.first(Desk)) |desk| {
             desk.reader.position = 0;
         };
         self.machine.deinit();
@@ -243,13 +242,19 @@ pub const Control = struct {
     /// Strikes a key of the typewriter. False if it had no effect.
     pub fn strike(self: *Control, key: Desk.Key) !bool {
         if (self.power != .on) return false;
-        const accepted = try self.machine.strike(key);
-        if (accepted and key == .end_of_line) self.goOn();
+        const number = self.machine.find(Desk) orelse return false;
+        const accepted = try self.machine.first(Desk).?.strike(key);
+        if (accepted and key == .end_of_line) {
+            try self.machine.wake(number);
+            self.goOn();
+        }
         return accepted;
     }
 
     pub fn switchReader(self: *Control, on: bool) !void {
-        try self.machine.switchReader(on);
+        const number = self.machine.find(Desk) orelse return;
+        self.machine.first(Desk).?.reader_on = on;
+        try self.machine.wake(number);
         self.goOn();
     }
 
@@ -260,7 +265,7 @@ pub const Control = struct {
         self.goOn();
     }
 
-    /// Presses the start button of a printer that called the operator.
+    /// Presses the start button of a unit that called the operator.
     pub fn pressStart(self: *Control, number: element.Number) !void {
         try self.machine.pressStart(number);
         self.goOn();
@@ -458,7 +463,7 @@ test "a loader set on the keys brings in a programme from paper tape" {
     var control: Control = try .init(gpa, .{}, .{ .origin = 0, .words = &.{} });
     defer control.deinit();
     try control.switchOff();
-    control.machine.desk().?.reader = try .fromText(gpa, "00000000\n34000000\n\nORDER\n");
+    control.machine.first(Desk).?.reader = try .fromText(gpa, "00000000\n34000000\n\nORDER\n");
     control.switchOnSupplies();
     control.startClock();
     for (loader.words, loader.origin..) |word, address| {
@@ -474,7 +479,7 @@ test "a loader set on the keys brings in a programme from paper tape" {
     try control.play(std.time.ns_per_min);
     try std.testing.expectEqual(State.at_rest, control.state);
     try std.testing.expectEqual(1001, control.last_instruction.?.address);
-    try std.testing.expect(!control.machine.desk().?.reader.isAtEnd());
+    try std.testing.expect(!control.machine.first(Desk).?.reader.isAtEnd());
 }
 
 test "the operator starts a second programme while the first one waits" {
@@ -498,12 +503,12 @@ test "the operator starts a second programme while the first one waits" {
     try control.reset();
     try control.run();
     try control.play(std.time.ns_per_s);
-    try std.testing.expect(control.machine.desk().?.awaitsOperator());
+    try std.testing.expect(control.machine.first(Desk).?.awaitsOperator());
     control.keyed_address = 105;
     try control.intervene();
     try control.play(std.time.ns_per_s);
     try std.testing.expectEqual(1, (try control.machine.core.read(501)).address);
-    try std.testing.expect(control.machine.desk().?.awaitsOperator());
+    try std.testing.expect(control.machine.first(Desk).?.awaitsOperator());
 }
 
 test "an intervention comes before the requests of busy elements" {
@@ -530,7 +535,7 @@ test "an intervention comes before the requests of busy elements" {
     try control.intervene();
     try control.play(std.time.ns_per_ms);
     try std.testing.expectEqual(State.running, control.state);
-    try std.testing.expectEqual(1, control.machine.desk().?.lamps[0]);
+    try std.testing.expectEqual(1, control.machine.first(Desk).?.lamps[0]);
 }
 
 test "a programme lights the desk's lamps and tests its switches" {
@@ -555,12 +560,12 @@ test "a programme lights the desk's lamps and tests its switches" {
     defer control.deinit();
     try control.reset();
     for ([_]u8{ 0, 1 }, [_]bool{ false, true }) |last_row, set| {
-        control.machine.desk().?.switches[3] = set;
+        control.machine.first(Desk).?.switches[3] = set;
         try control.reset();
         try control.run();
         try control.play(std.time.ns_per_s);
         try std.testing.expectEqual(State.at_rest, control.state);
-        try std.testing.expectEqual([8]u8{ 0, 0b1000_0000, 0, 0, 0, 0, 0, last_row }, control.machine.desk().?.lamps);
+        try std.testing.expectEqual([8]u8{ 0, 0b1000_0000, 0, 0, 0, 0, 0, last_row }, control.machine.first(Desk).?.lamps);
         try std.testing.expectEqual(set, control.hasElementIncident());
     }
 }
@@ -584,7 +589,7 @@ test "an order typed at the desk lets the programme go on" {
     try control.reset();
     try control.run();
     try control.play(std.time.ns_per_s);
-    try std.testing.expect(control.machine.desk().?.awaitsOperator());
+    try std.testing.expect(control.machine.first(Desk).?.awaitsOperator());
 
     try std.testing.expect(!try control.strike(.{ .character = character.codeOf('A').? }));
     for ("1259") |typed| try std.testing.expect(try control.strike(.{ .character = character.codeOf(typed).? }));
@@ -596,7 +601,7 @@ test "an order typed at the desk lets the programme go on" {
     try std.testing.expectEqual(0x000125, (try control.machine.core.read(501)).toInt());
     var text: std.Io.Writer.Allocating = .init(gpa);
     defer text.deinit();
-    try control.machine.desk().?.log.writeText(&text.writer);
+    try control.machine.first(Desk).?.log.writeText(&text.writer);
     try std.testing.expectEqualStrings("125\n000000000125\n", text.written());
 }
 
@@ -618,14 +623,14 @@ test "the desk converses in characters and binary, and refuses a line too long" 
     var control: Control = try .init(gpa, .{}, program);
     defer control.deinit();
     try control.reset();
-    control.machine.desk().?.reader = try .fromText(gpa, "abcde\n");
-    control.machine.desk().?.reader_on = true;
+    control.machine.first(Desk).?.reader = try .fromText(gpa, "abcde\n");
+    control.machine.first(Desk).?.reader_on = true;
     try control.run();
     try control.play(std.time.ns_per_min);
     try std.testing.expectEqual(State.at_rest, control.state);
     try std.testing.expect(control.hasElementIncident());
     var text: std.Io.Writer.Allocating = .init(gpa);
     defer text.deinit();
-    try control.machine.desk().?.log.writeText(&text.writer);
+    try control.machine.first(Desk).?.log.writeText(&text.writer);
     try std.testing.expectEqualStrings("ABCDE\n0102030405000000\n", text.written());
 }

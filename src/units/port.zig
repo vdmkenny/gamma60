@@ -3,8 +3,23 @@
 
 const std = @import("std");
 const Catena = @import("../word/catena.zig").Catena;
+const instruction_word = @import("../word/instruction.zig");
+const RegisterInstruction = instruction_word.RegisterInstruction;
+const Selector = instruction_word.Selector;
 const Stream = @import("../central/data_distributor.zig").Stream;
 const Time = @import("../central/timing.zig").Time;
+const Bank = @import("tape_drive.zig").Bank;
+
+pub const Error = std.mem.Allocator.Error;
+
+/// What a unit is built with.
+pub const Setup = struct {
+    gpa: std.mem.Allocator,
+    /// Its number within its family.
+    index: u7,
+    /// Shared by the tape selectors.
+    drives: *Bank,
+};
 
 pub const Input = union(enum) {
     /// The 20 bits of a directive, with any operand already resolved.
@@ -17,6 +32,8 @@ pub const Input = union(enum) {
     elapsed: Stream,
     /// Something outside the machine has changed, such as an operator's action.
     woken,
+    /// The dictated instruction has been carried out.
+    obeyed,
 };
 
 /// Position of the mark that groups all of an element's incidents [cours p.78].
@@ -27,15 +44,6 @@ pub const incident: Catena = .marked(&.{incident_position});
 /// incident [cours p.135, p.148].
 pub const Lamp = enum { off, green, red };
 
-/// How a directive names a current-address register: 0 to 3 let it progress,
-/// Z U D T leave it as it was. `internal` names the unit's own register instead:
-/// P in the arithmetic unit, L in the logic unit [cours p.69, p.112].
-pub const Selector = packed struct(u4) {
-    register: u2 = 0,
-    held: bool = false,
-    internal: bool = false,
-};
-
 pub const Port = struct {
     now: Time,
     /// Which of the unit's elements the next orders speak for. Only tape selectors
@@ -44,17 +52,21 @@ pub const Port = struct {
     buffer: [capacity]Sent = undefined,
     len: usize = 0,
 
-    /// The arithmetic unit asks for the most at once: two numbers of two words.
-    const capacity = 4;
+    /// The card reader-punch asks for the most at once: a row to punch, one to check
+    /// and a delay.
+    const capacity = 9;
 
     pub const Sent = struct { side: u1, order: Order };
 
-    pub const Access = struct { register: u2, step: i4 = 1, stream: Stream = 0 };
+    pub const Access = struct { register: u2, step: i8 = 1, stream: Stream = 0 };
 
     pub const Order = union(enum) {
         read: Access,
         write: struct { access: Access, word: Catena },
         wait: struct { duration: Time, label: Stream },
+        /// An instruction for the Program Distributor to carry out for the unit, found
+        /// just before the address in this register [cours p.107].
+        dictate: struct { instruction: RegisterInstruction, register: u2 },
         /// The directive is done. Raises a request with this qualitative word.
         finish: Catena,
     };
@@ -85,6 +97,10 @@ pub const Port = struct {
         self.give(.{ .wait = .{ .duration = duration, .label = label } });
     }
 
+    pub fn dictate(self: *Port, instruction: RegisterInstruction, register: u2) void {
+        self.give(.{ .dictate = .{ .instruction = instruction, .register = register } });
+    }
+
     pub fn finish(self: *Port, qualitative: Catena) void {
         self.give(.{ .finish = qualitative });
     }
@@ -93,7 +109,7 @@ pub const Port = struct {
         const last = index + 1 == count;
         return .{
             .register = selector.register,
-            .step = if (selector.held and last) 1 - @as(i4, @intCast(count)) else 1,
+            .step = if (selector.held and last) 1 - @as(i8, @intCast(count)) else 1,
             .stream = first_stream + @as(Stream, @intCast(index)),
         };
     }

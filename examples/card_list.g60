@@ -1,0 +1,70 @@
+* Reads cards of stock and lists them, each checked by a second reading.
+* Run with --cards stock.crd. A card has the name in columns 1 to 12, the quantity in
+* 13 to 18 and the price in 19 to 26, with two decimals.
+.origin 1000
+TRAD                                               0
+                                                   1
+   G2    51R  the card code                        2
+ GMIG                                              3
+LECT      1                                        4
+                                                   5
+   G0   115RS where this card goes                 6
+   G1   116RS the one before, to check             7
+ LECM1                                             8
+  24     21R                                       9
+  07     20R  not read alike twice?               10
+  06     14R  was that the last?                  11
+  01     23R                                      12
+  31      4R  no card has come yet                13
+ APIB2        four movements empty the track      14
+ APIB2                                            15
+ APIB2                                            16
+ APIB2                                            17
+ DMF          end of file: the green lamp         18
+STOP                                              19
+ SCL 1        to the first pocket                 20
+ DMI          incident: the red lamp              21
+STOP                                              22
+TRAD                                              23
+                                                  24
+   G0   115RS                                     25
+   G1   116RS exchange the two places             26
+   R1   115R                                      27
+   R0   116R                                      28
+ CATP 01      cards to processing form            29
+   G1  1600                                       30
+   G2   117R                                      31
+ RCL                                              32
+ FIN                                              33
+COMP          clear the line                      34
+                                                  35
+   G0  2000                                       36
+ EFL     30                                       37
+TRAD          lay it out                          38
+                                                  39
+ TIPP                                             40
+   G0  1600                                       41
+   G1  2000                                       42
+   G2   121R                                      43
+ RCL                                              44
+ FIN                                              45
+IMPR                                              46
+                                                  47
+   G0  2000                                       48
+ IMP      1                                       49
+  31      4R                                      50
+* Bull's own card code needs no change: every code of the matrix stands for itself.
+.mic 0 SP A B C D E F G
+.mic 8 H I J K L M N O
+.mic 16 P Q R S T U V W
+.mic 24 X Y Z . -- -- -- --
+.mic 32 0 1 2 3 4 5 6 7
+.mic 40 8 9 * , ◇ - £ $
+.mic 48 Δ : ' × % < > /
+.mic 56 ( ) − + ≠ Π Σ □
+* Two places for cards, 1500 and 1550.
+.word 2734
+.word 3016
+* The quantity has its point after 6 figures, and so has the price.
+.cliche MA TL 12 NA 4 6 TL 06 NA 4 6 TL 08 RP
+.cliche MA TL 12 SU NA TL 06 SL 02 NA CE TL 06 KU , TL 02 RP

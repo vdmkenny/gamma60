@@ -14,6 +14,8 @@ const PaperTape = @import("../media/paper_tape.zig").PaperTape;
 const typescript = @import("../media/typescript.zig");
 const Author = typescript.Author;
 const Time = @import("../central/timing.zig").Time;
+const Presence = @import("../central/program_distributor.zig").Presence;
+const OperandForm = @import("../code_b/sheet.zig").OperandForm;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
 
@@ -69,6 +71,10 @@ pub const Operation = enum(u3) {
     /// Report which switches are set.
     com = 7,
 
+    pub fn takesOperand(self: Operation) bool {
+        return self != .com;
+    }
+
     /// Null if it does not use the typewriter.
     fn code(self: Operation) ?Code {
         return switch (self) {
@@ -90,6 +96,9 @@ const mark = struct {
 };
 
 pub const Desk = struct {
+    pub const presence: Presence = .takes_operand;
+    pub const code_b = OperandForm(Operation);
+
     gpa: std.mem.Allocator,
     log: typescript.Typescript = .{},
     /// The line under the type.
@@ -130,8 +139,8 @@ pub const Desk = struct {
 
     const Label = enum(u3) { typed, fed };
 
-    pub fn init(gpa: std.mem.Allocator) Desk {
-        return .{ .gpa = gpa };
+    pub fn init(setup: port_module.Setup) port_module.Error!Desk {
+        return .{ .gpa = setup.gpa };
     }
 
     pub fn deinit(self: *Desk) void {
@@ -139,6 +148,19 @@ pub const Desk = struct {
         self.reader.deinit(self.gpa);
         self.punched.deinit(self.gpa);
         self.* = undefined;
+    }
+
+    /// What the operator has set: paper tapes and switches.
+    pub fn takeMedia(self: *Desk, previous: *Desk) void {
+        std.mem.swap(PaperTape, &self.reader, &previous.reader);
+        std.mem.swap(PaperTape, &self.punched, &previous.punched);
+        self.reader_on = previous.reader_on;
+        self.punch_on = previous.punch_on;
+        self.switches = previous.switches;
+    }
+
+    pub fn takeStores(self: *Desk, previous: *Desk) void {
+        std.mem.swap(typescript.Typescript, &self.log, &previous.log);
     }
 
     /// The machine waits for the operator to type.
@@ -180,9 +202,10 @@ pub const Desk = struct {
         self.punched = .{};
     }
 
-    pub fn handle(self: *Desk, input: port_module.Input, port: *Port) std.mem.Allocator.Error!void {
+    pub fn handle(self: *Desk, input: port_module.Input, port: *Port) port_module.Error!void {
         switch (input) {
             .directive => |bits| try self.start(@bitCast(bits), port),
+            .obeyed => unreachable,
             .woken => if (self.activity == .sending and self.order.done == 0) self.sendWord(port) else self.feed(port),
             .stored => if (self.order.done < self.order.words) {
                 self.sendWord(port);

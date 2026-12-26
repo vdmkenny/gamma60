@@ -94,6 +94,25 @@ What a program prints follows the first line of the output, or goes to a file wi
 `--paper FILE`. On the desk it appears on the paper. A printer that calls the operator
 holds the next line until START is pressed below its paper.
 
+`--second-paper 61` loads the printer's second drive with paper that begins at column
+61 of the line; at column 1 it lies over the first. `SDF` moves it. It is printed after
+the first, and on the desk 2ND PAPER shows it.
+
+## Cards
+
+    gamma60 run --stacker stock.crd examples/card_punch.g60
+    gamma60 run --cards stock.crd examples/card_list.g60
+
+The first punches three items of stock into blank cards, the second reads them back and
+prints them. Both check each card at the next pair of brushes, as Bull's manual advises.
+`--cards` fills the magazine, with the End of file button pressed, and `--stacker` keeps
+the cards that have left the track. Those sent to a pocket go to `stock.crd.1` and
+`stock.crd.2`. A deck is a text file with one card a line; `src/media/card.zig` explains
+how columns that are no character are written.
+
+`LECT 1` and `PECT 1` call the same reader-punch. On the desk its lamp and counts stand
+above the drives, and pressing its name answers a call.
+
 ## Tapes
 
     gamma60 run --tape 5=copy.tap examples/tape_copy.g60
@@ -106,6 +125,27 @@ The files are in SIMH's tape format, three bytes to a word (`tape-file` in the
 register). On the desk, the lamp beside a drive's number shows that it calls the
 operator, green after a normal end and red after trouble. Its button stands for
 shutting the drive's door, which lets waiting work go on.
+
+## Paper tape
+
+    gamma60 run --peba stock.ptp examples/tape_punch.g60
+    gamma60 run --leba stock.ptp examples/tape_list.g60
+
+The first punches three items of stock, the second reads them back through the
+transcoder and prints them. `--leba` puts a file in the reader and `--peba` keeps what
+the punch made, one byte for each row of holes. `--channels 5` sets the reader to
+narrower tape, which has no parity to check. This is not the desk's own paper tape,
+which is a text file.
+
+    gamma60 run --leba stock.ptp examples/tape_zones.g60
+
+lists the same tape from two short zones of core that are filled in turn. The
+transcoder's restart datum takes it from one to the other in the middle of a word.
+
+Bull's machine had no fixed code for paper tape: the programme loads a table into the
+transcoder. `.mic` writes such a table, and `src/code_b/matrix_table.zig` explains its
+cells. On the desk the two units stand above the drives, with a lamp for calls; pressing
+a unit's name answers.
 
 ## Machines
 
@@ -120,14 +160,15 @@ shutting the drive's door, which lets waiting work go on.
 | Core store with check digits, Data Distributor with priorities | done |
 | Program Distributor: cuts, recall chains, SIMU, joins, virtual elements, all 20 central directives | done |
 | Arithmetic unit, logic unit, comparator, drum | done |
-| Transcoder: Bull cards, printed lines, processing and storage forms | done; no paper tape or IBM cards |
-| Printer, on the desk and as text | done; one paper drive |
+| Transcoder: Bull cards, paper tape, printed lines, processing and storage forms, restart datum | done; no IBM cards, whose code no source prints |
+| Paper tape reader and punch | done; what they report to the programme is ours |
+| Printer with two paper drives, on the desk and as text | done |
+| Card reader and reader-punch, decks as text | done; they never jam or fill up |
 | Magnetic tape: selectors as double elements, continuous running, 48 drives, tape files | done |
 | Code B assembler and lister | done for the units above |
 | Desk: lamps, keys, switches, step modes, registers, switching on, operator's intervention, typewriter with paper tape | done; its directives are ours, as no source prints them |
-| Cards, paper tape units | not started |
 
-Bull's worked examples run as tests in `src/worked_examples.zig`: plates 2 to 5
+Bull's worked examples run as tests in `src/tests/`: plates 2 to 5
 register by register, and the printed times of the logic unit and comparator, and the course's program for
 reading tape without stopping between blocks, and its punched card, which must leave
 the transcoder's output index on bit 13.
@@ -146,16 +187,21 @@ was given, are in [docs/BIBLIOGRAPHY.md](docs/BIBLIOGRAPHY.md).
 
     src/word/       the 24-bit word, decimal numbers, instruction layouts
     src/central/    core store, the two distributors, recall chains, events
-    src/units/      one file per unit, and port.zig, the interface they share
-    src/media/      tapes and their files, paper, paper tape
-    src/code_b/     assembler and lister
+    src/units/      one file per unit; port.zig, the interface they share; and
+                    catalogue.zig, the list of them all
+    src/media/      tapes and their files, paper, cards, paper tape
+    src/code_b/     assembler, lister and the programming sheet
     src/desk/       what the operator can do, and the window that shows it
     src/evidence/   bibliography and register, as data
+    src/tests/      Bull's examples, run on a whole machine
     src/machine.zig joins the parts and keeps time
 
-A unit knows only `port.zig`: it receives a directive, words and elapsed delays,
-and answers with transfers, delays and an end. To add one, write the unit, then
-add it to `Unit` in `machine.zig` and its directives to `src/code_b/`.
+Each unit is a device of its own. It knows only `port.zig`: it receives a directive,
+words and elapsed delays, and answers with transfers, delays and an end. Its
+directives in code B and what the operator loads into it are in its own file too.
+`catalogue.zig` lists the units and gives them their element numbers and priorities;
+the machine, the distributors, the assembler and the lister work from there. To add a
+unit, write it, add it to that file, and name it in the configuration of a machine.
 
 The Program Distributor runs each instruction as a transaction that is repeated
 when a word it needed arrives; `src/central/journal.zig` explains why.

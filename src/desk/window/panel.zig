@@ -3,7 +3,6 @@
 //! Positions are in panel units on a sheet of `width` by `height`, scaled to fit
 //! the window.
 
-const std = @import("std");
 const zgui = @import("zgui");
 
 pub const width = 1600;

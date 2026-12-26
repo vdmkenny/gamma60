@@ -1,0 +1,56 @@
+* Punches three items of stock into blank cards, for card_list.g60 to read.
+* Run with --stacker stock.crd
+.origin 1000
+TRAD                                               0
+                                                   1
+   G2    27R  the card code                        2
+ GMIG                                              3
+ TCAP 01      processing form to cards             4
+   G0    93R                                       5
+   G1  2000   three cards of 48 words              6
+   G2   114R                                       7
+ RCL                                               8
+ FIN                                               9
+PECT      1                                       10
+                                                  11
+   G0  2000   the card to punch                   12
+   G1  2000   the card to check, one behind       13
+ PERM2        four blank cards go ahead           14
+  24     25R                                      15
+  07     24R  not punched well?                   16
+  DI     91R                                      17
+  15     14R                                      18
+ PERP         the last card is checked            19
+  07     24R                                      20
+ APIP         and leaves the track                21
+ DMF          done: the green lamp                22
+STOP                                              23
+ SCP 1        to the first pocket                 24
+ DMI          incident: the red lamp              25
+STOP                                              26
+* Bull's own card code needs no change: every code of the matrix stands for itself.
+.mic 0 SP A B C D E F G
+.mic 8 H I J K L M N O
+.mic 16 P Q R S T U V W
+.mic 24 X Y Z . -- -- -- --
+.mic 32 0 1 2 3 4 5 6 7
+.mic 40 8 9 * , ◇ - £ $
+.mic 48 Δ : ' × % < > /
+.mic 56 ( ) − + ≠ Π Σ □
+* Seven movements: four before a card reaches the punch, then three to punch.
+.word 6
+.word 6
+* Name, quantity and price of each item.
+.text ROULEMENT 32
+.number 12 0
+.number 14995 2
+.text VIS M6 X 20
+.number 400 0
+.number 35 2
+.text COURROIE A40
+.number 3 0
+.number 8250 2
+* 12 columns of name, 6 of quantity, 8 of price and 70 blank ones.
+.cliche MA TL 12 NA EL 04 TL 06 NA EL 02 TL 08 MA SL 63 SL 07
+.cliche MA TL 12 NA EL 04 TL 06 NA EL 02 TL 08 MA SL 63 SL 07
+.cliche MA TL 12 NA EL 04 TL 06 NA EL 02 TL 08 MA SL 63 SL 07 RP

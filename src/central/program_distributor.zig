@@ -86,6 +86,14 @@ pub const ProgramDistributor = struct {
         self.current = self.sequences[number].next orelse return error.RequestWithoutAddress;
     }
 
+    /// Turns to an element that dictates an instruction. Its sequence stays where it
+    /// is.
+    pub fn listen(self: *ProgramDistributor, number: element.Number) void {
+        self.requests.unset(number);
+        self.serving = number;
+        self.owes_release = false;
+    }
+
     /// Turns to a sequence that belongs to no element.
     pub fn serveNone(self: *ProgramDistributor, address: Address) void {
         self.serving = 0;
@@ -100,6 +108,13 @@ pub const ProgramDistributor = struct {
         self.current +%= 1;
         self.calculated = false;
         return self.execute(core, around, origin, try .decode(try core.read(origin)));
+    }
+
+    /// Carries out an instruction that the element being served has dictated
+    /// [cours p.107].
+    pub fn obey(self: *ProgramDistributor, core: *Journal, around: Surroundings, origin: Address, dictated: instruction_word.RegisterInstruction) Error!Outcome {
+        self.calculated = false;
+        return self.execute(core, around, origin, .{ .register = dictated });
     }
 
     /// Order of business once a sequence is left: own chain, then the element

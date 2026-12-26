@@ -4,7 +4,7 @@
 
 const std = @import("std");
 const gamma60 = @import("gamma60");
-const Kind = gamma60.element.Kind;
+const Kind = gamma60.catalogue.Kind;
 const Machine = gamma60.machine.Machine;
 const Code = gamma60.desk.Code;
 
@@ -71,6 +71,7 @@ pub const Hint = enum {
     page,
     printer,
     printer_start,
+    second_paper,
     units,
     memory,
     address_keys,
@@ -80,6 +81,8 @@ pub const Hint = enum {
     distributor,
     drives,
     drive,
+    paper_tape,
+    cards,
     speed,
     language,
     power,
@@ -117,6 +120,8 @@ pub const Text = struct {
     start_again: []const u8,
     waits_printer: []const u8,
     waits_drive: []const u8,
+    waits_paper_tape: []const u8,
+    waits_cards: []const u8,
     refused_read: []const u8,
     refused_write: []const u8,
     stop_after: []const u8,
@@ -146,6 +151,7 @@ pub const Text = struct {
     no_printer: []const u8,
     printer_calls: []const u8,
     printer_start: []const u8,
+    second_paper: []const u8,
     units: []const u8,
     elements: PerValue(Kind),
     free: []const u8,
@@ -182,6 +188,10 @@ pub const Text = struct {
     tape_state: []const u8,
     tape_drives: []const u8,
     no_tapes: []const u8,
+    tape_punched: []const u8,
+    cards_to_read: []const u8,
+    cards_stacked: []const u8,
+    cards_in_pockets: []const u8,
     speed: []const u8,
     hints: PerValue(Hint),
 };

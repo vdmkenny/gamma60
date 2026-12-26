@@ -10,8 +10,14 @@ const character = @import("../word/character.zig");
 const Code = character.Code;
 const Column = character.Column;
 const card = @import("../media/card.zig");
+const punched_tape = @import("../media/punched_tape.zig");
+const Row = punched_tape.Row;
 const Group = card.Group;
 const group_columns = card.group_columns;
+const code_matrix = @import("code_matrix.zig");
+const CodeMatrix = code_matrix.CodeMatrix;
+const Zone = code_matrix.Zone;
+const hasShifts = code_matrix.hasShifts;
 const cliche_module = @import("cliche.zig");
 const Cliche = cliche_module.Cliche;
 const incident = @import("port.zig").incident;
@@ -25,6 +31,10 @@ pub const Form = enum {
     storage,
     /// Four characters a word, as the printer takes them.
     print,
+    /// Words in their true length: characters with a tabulation after them, figures
+    /// with a decimal tabulation before them that tells how many they are
+    /// [cours p.82, p.84, p.92].
+    tape,
 };
 
 pub const Standard = enum(u2) {
@@ -36,49 +46,9 @@ pub const Standard = enum(u2) {
     _,
 };
 
-/// The matrix for the interpretation of codes: 128 memories of two codes
-/// [cours p.87, p.91]. How a table fills a word of core is ours (`mic-layout`).
-pub const CodeMatrix = struct {
-    memories: [128]Memory = @splat(.{ .codes = @splat(.{}) }),
-
-    pub const Entry = packed struct(u10) {
-        code: u7 = 0,
-        code_parity: u1 = 0,
-        address_parity: u1 = 0,
-        /// Stands for a function rather than a character.
-        special: bool = false,
-
-        pub fn of(address: Code, code: u7) Entry {
-            return .{ .code = code, .code_parity = parity(code), .address_parity = parity(address) };
-        }
-    };
-
-    const Memory = struct { codes: [2]Entry };
-
-    /// 1 when the count of ones is even, as in core (`check-digit`).
-    fn parity(value: anytype) u1 {
-        return @truncate(~@popCount(value));
-    }
-
-    /// One word of a table.
-    const TableWord = packed struct(u24) { first: Entry, second: Entry, _: u4 = 0 };
-
-    pub fn tableWord(first: Entry, second: Entry) Catena {
-        return @bitCast(TableWord{ .first = first, .second = second });
-    }
-
-    pub fn load(self: *CodeMatrix, index: u7, word: Catena) void {
-        const pair: TableWord = @bitCast(word);
-        self.memories[index].codes = .{ pair.first, pair.second };
-    }
-
-    /// Quarters 1 and 2 are memories 0 to 63, 3 and 4 the others [cours p.94].
-    fn select(self: *const CodeMatrix, quarter: u2, code: Code) ?u7 {
-        const entry = self.memories[@as(u7, quarter >> 1) << 6 | code].codes[quarter & 1];
-        if (entry.special or entry.code_parity != parity(entry.code) or entry.address_parity != parity(code)) return null;
-        return entry.code;
-    }
-};
+/// Changes of case in the internal code [cours p.95] (`case-codes`).
+const upper_case: Code = 29;
+const lower_case: Code = 30;
 
 /// What a phase directive sets up [cours p.96-97].
 pub const Phase = struct {
@@ -87,14 +57,18 @@ pub const Phase = struct {
     standard: Standard = .none,
     /// On cards, plus signs are punched too.
     plus_punched: bool = false,
-    /// Counted from 0.
-    quarter: u2 = 0,
+    zone: Zone = 0,
 };
 
-/// Bits in the order in which they are read, up to two words and a remainder.
+/// Bits in the order in which they are read, up to what a number on tape takes with
+/// its tabulation, sign and exponent.
 const Bits = struct {
-    value: u72 = 0,
+    value: u128 = 0,
     count: u7 = 0,
+
+    fn of(count: u5, value: u24) Bits {
+        return .{ .value = value & (@as(u128, 1) << count) - 1, .count = count };
+    }
 
     fn give(self: *Bits, width: u7, value: u24) void {
         self.value = self.value << width | value;
@@ -105,7 +79,7 @@ const Bits = struct {
         if (self.count < width) return null;
         self.count -= width;
         const taken: u24 = @truncate(self.value >> self.count);
-        self.value &= (@as(u72, 1) << self.count) - 1;
+        self.value &= (@as(u128, 1) << self.count) - 1;
         return taken;
     }
 };
@@ -167,6 +141,22 @@ const Word = struct {
     /// Space printed for a zero, still in hand in case the next digit must be
     /// protected.
     held_space: bool = false,
+    /// Case of its last character in the internal code. Each word starts with
+    /// capitals [cours p.96].
+    case: u1 = 0,
+    /// What stands on tape between a decimal tabulation and the figures of a number.
+    heading: Heading = .{},
+    /// The decimal tabulation of these figures has been punched.
+    tabulated: bool = false,
+};
+
+const Heading = struct {
+    next: enum { nothing, tabulation, sign, tens, units, sending } = .nothing,
+    negative: bool = false,
+    exponent: [2]u4 = .{ 0, 0 },
+    /// On the way to tape, signs wait until the count of figures is known.
+    owed_sign: ?Code = null,
+    owed_exponent: ?[2]u4 = null,
 };
 
 pub const Translation = struct {
@@ -187,6 +177,13 @@ pub const Translation = struct {
     marks: Catena = .blank,
     /// Something other than blanks since the phase directive.
     phase_empty: bool = true,
+    /// The last change that was read from tape, and the last punched.
+    shift_read: u1 = 0,
+    shift_punched: u1 = 0,
+    /// Figures announced by a decimal tabulation and still to be read.
+    figures_due: ?u4 = null,
+    /// A cliché code came from the tape where none was foreseen.
+    interrupted: bool = false,
 
     pub const Wants = error{ WantsInput, WantsCliche };
     pub const Outcome = enum { working, returned };
@@ -195,6 +192,10 @@ pub const Translation = struct {
         // (`absent-marks`)
         const absent_zone = 13;
         const absent_word = 14;
+        // [cours p.92-93, p.109]
+        const tabulation = 15;
+        const carriage_return = 16;
+        const stray_cliche = 17;
     };
 
     pub fn feedInput(self: *Translation, word: Catena) void {
@@ -218,7 +219,7 @@ pub const Translation = struct {
     pub fn takeWord(self: *Translation) ?Catena {
         const spare = std.math.sub(u7, self.output.count, 24) catch return null;
         const word: Catena = .fromInt(@truncate(self.output.value >> spare));
-        self.output.value &= (@as(u72, 1) << spare) - 1;
+        self.output.value &= (@as(u128, 1) << spare) - 1;
         self.output.count = spare;
         return word;
     }
@@ -252,13 +253,59 @@ pub const Translation = struct {
         };
     }
 
+    /// The state between two words, in words 2 to 4 of the restart datum: the input
+    /// register, the output register and what tells where they stand
+    /// (`restart-datum`).
+    const Position = packed struct(u24) {
+        output: u5,
+        input: u5,
+        figures: u4,
+        figures_due: bool,
+        shift_read: u1,
+        shift_punched: u1,
+        _: u7 = 0,
+    };
+
+    /// FIN with R: gives up its state for another translation. Whole words have
+    /// left already [cours p.108].
+    pub fn keep(self: *Translation) [3]Catena {
+        self.closePhase();
+        const words = [3]Catena{
+            .fromInt(@truncate(self.input.value)),
+            .fromInt(@truncate(self.output.value)),
+            @bitCast(Position{
+                .output = @truncate(self.output.count),
+                .input = @truncate(self.input.count),
+                .figures = self.figures_due orelse 0,
+                .figures_due = self.figures_due != null,
+                .shift_read = self.shift_read,
+                .shift_punched = self.shift_punched,
+            }),
+        };
+        self.* = .{ .matrix = self.matrix, .marks = self.marks };
+        return words;
+    }
+
+    pub fn restore(self: *Translation, words: [3]Catena) error{BadPosition}!void {
+        const position: Position = @bitCast(words[2]);
+        if (position.input > 24 or position.output > 24) return error.BadPosition;
+        self.input = .of(position.input, words[0].toInt());
+        self.output = .of(position.output, words[1].toInt());
+        self.figures_due = if (position.figures_due) position.figures else null;
+        self.shift_read = position.shift_read;
+        self.shift_punched = position.shift_punched;
+    }
+
     fn closePhase(self: *Translation) void {
         self.marks = .blank;
         if (self.phase != null and self.phase_empty) self.marks = self.marks.with(mark.absent_zone);
     }
 
     fn flush(self: *Translation) void {
-        if (self.output.count % 24 != 0) self.output.give(24 - self.output.count % 24, 0);
+        const on_tape = if (self.phase) |phase| phase.output == .tape and self.output.count % 8 == 0 else false;
+        if (on_tape) {
+            while (self.output.count % 24 != 0) self.output.give(8, self.rowOf(0));
+        } else if (self.output.count % 24 != 0) self.output.give(24 - self.output.count % 24, 0);
         if (self.output_card.count != 0) self.output_card.give((Group{}).columns[self.output_card.count..]);
     }
 
@@ -274,22 +321,44 @@ pub const Translation = struct {
         if (self.word.owed) |code| {
             if (self.word.spaces > 0) {
                 self.word.spaces -= 1;
-                self.put(6, character.space);
+                self.pack(character.space);
             } else {
                 self.word.owed = null;
-                self.put(6, code);
+                self.pack(code);
             }
             return .working;
         }
-        if (self.current.left == 0) return self.interpret();
-        try self.apply(self.current.operation);
-        self.current.left -= 1;
-        if (self.current.left == 0) self.endRun();
-        return .working;
+        if (self.word.heading.next != .nothing) {
+            try self.readHeading();
+        } else if (self.current.left == 0) {
+            const outcome = try self.interpret();
+            if (outcome == .returned) return outcome;
+        } else if (try self.apply(self.current.operation)) {
+            self.current.left -= 1;
+            if (self.current.left == 0) self.endRun();
+        }
+        return if (self.interrupted) try self.abandonWord() else .working;
+    }
+
+    /// The programme has to find out where the tape is [cours p.93]
+    /// (`stray-cliche`).
+    fn abandonWord(self: *Translation) Wants!Outcome {
+        self.interrupted = false;
+        self.current = .{};
+        self.word.heading = .{};
+        self.word.ended = true;
+        try self.endWord();
+        return .returned;
     }
 
     fn interpret(self: *Translation) Wants!Outcome {
+        const before = self.cliches;
         const cliche: Cliche = @bitCast(try self.hexade());
+        if (cliche.operation.endsWord() and self.awaitsTabulation()) {
+            self.cliches = before;
+            try self.readTabulation();
+            return .working;
+        }
         switch (cliche.operation) {
             .none => {},
             .ma => try self.beginWord(.alphanumeric),
@@ -331,7 +400,12 @@ pub const Translation = struct {
     fn beginWord(self: *Translation, nature: Nature) Wants!void {
         try self.endWord();
         self.word.nature = nature;
-        if (nature.isNumber()) try self.beginNumber();
+        if (nature == .alphanumeric and self.figures_due != null) {
+            self.figures_due = null;
+            self.marks = self.marks.merged(incident);
+        }
+        if (!nature.isNumber()) return;
+        if (self.phase.?.input == .tape) self.word.heading.next = .tabulation else try self.beginNumber();
     }
 
     /// Rounds off to whole catenae whichever side is in processing form, two for a
@@ -349,13 +423,14 @@ pub const Translation = struct {
             while (rest > 0) : (rest -= @min(rest, 24)) self.put(@intCast(@min(rest, 24)), 0);
         }
         if (word.nature == .alphanumeric and word.translated) {
-            if (phase.output == .storage) self.put(6, character.tabulation);
+            if (phase.output == .storage or phase.output == .tape) self.pack(character.tabulation);
             // The word was as long as it can be, and its end is still to be read.
             if (phase.input == .storage and !word.ended) {
                 if (try self.takeBits(6) != character.tabulation) self.marks = self.marks.merged(incident);
             }
         }
         if (word.translated and word.empty) self.marks = self.marks.with(mark.absent_word);
+        if (word.nature != .alphanumeric) self.figures_due = null;
         self.word = .{ .nature = word.nature };
     }
 
@@ -374,7 +449,7 @@ pub const Translation = struct {
                 negative = first.contains(.eleven);
                 first.setPresent(.eleven, false);
                 first.setPresent(.twelve, false);
-                if (normalised) exponent = .{ try self.readDigit(), try self.readDigit() };
+                if (normalised) exponent = .{ try self.readCardDigit(), try self.readCardDigit() };
             },
             .processing => {
                 negative = try self.takeBits(1) == 1;
@@ -385,10 +460,15 @@ pub const Translation = struct {
                 if (signed) negative = try self.takeBits(1) == 1;
                 if (normalised) exponent = .{ @intCast(try self.takeBits(4)), @intCast(try self.takeBits(4)) };
             },
-            .print => unreachable,
+            .print, .tape => unreachable,
         }
-        if (!signed) negative = false;
+        try self.writeHeading(negative, exponent);
+    }
 
+    fn writeHeading(self: *Translation, read_negative: bool, exponent: ?[2]u4) Wants!void {
+        const phase = self.phase.?;
+        const signed = self.word.nature == .signed_number;
+        const negative = signed and read_negative;
         switch (phase.output) {
             .processing => {
                 const digits = exponent orelse [2]u4{ try self.digitConstant(), try self.digitConstant() };
@@ -412,17 +492,167 @@ pub const Translation = struct {
                 if (signed and !negative and phase.plus_punched) self.overlay.insert(.twelve);
                 if (exponent) |digits| for (digits) |digit| self.punch(character.digit(digit));
             },
+            .tape => {
+                if (signed) self.word.heading.owed_sign = if (negative) character.minus else character.plus;
+                self.word.heading.owed_exponent = exponent;
+            },
         }
     }
 
-    fn apply(self: *Translation, operation: cliche_module.Operation) Wants!void {
+    /// Reads one row of what precedes the figures of a number on tape: the decimal
+    /// tabulation, the sign and, if it is written, the exponent [cours p.84].
+    fn readHeading(self: *Translation) Wants!void {
+        const heading = &self.word.heading;
+        const normalised = self.phase.?.standard == .normalised;
+        switch (heading.next) {
+            .nothing => unreachable,
+            .tabulation => if (self.figures_due != null) {
+                heading.next = .sign;
+            } else switch (try self.readRow()) {
+                .served => {},
+                .character => _ = self.refuse(),
+                .tabulation => |figures| {
+                    self.figures_due = figures orelse 0;
+                    // The number was left out.
+                    heading.next = if (figures == null) .sending else .sign;
+                },
+            },
+            .sign => {
+                const code = try self.readWithin() orelse return;
+                if (code != character.plus and code != character.minus) _ = self.refuse();
+                heading.negative = code == character.minus;
+                heading.next = if (normalised) .tens else .sending;
+            },
+            .tens => {
+                heading.exponent[0] = @truncate(try self.readWithin() orelse return);
+                heading.next = .units;
+            },
+            .units => {
+                heading.exponent[1] = @truncate(try self.readWithin() orelse return);
+                heading.next = .sending;
+            },
+            .sending => {
+                try self.writeHeading(heading.negative, if (normalised) heading.exponent else null);
+                heading.next = .nothing;
+            },
+        }
+    }
+
+    const TapeSign = union(enum) {
+        character: CodeMatrix.Entry,
+        /// With the count of figures after a decimal tabulation.
+        tabulation: ?u4,
+        /// It was for the transcoder alone.
+        served,
+    };
+
+    fn readRow(self: *Translation) error{WantsInput}!TapeSign {
+        const zone = self.phase.?.zone;
+        const row: Row = @intCast(try self.takeBits(8));
+        const blank: TapeSign = .{ .character = .{ .code = character.space } };
+        const entry = self.matrix.select(.ofRow(zone, row, self.shift_read)) orelse {
+            _ = self.refuse();
+            return blank;
+        };
+        if (!entry.special) return .{ .character = entry };
+        const special: CodeMatrix.Special = @bitCast(entry.code);
+        switch (special.function) {
+            .tabulation => {
+                self.marks = self.marks.with(mark.tabulation);
+                return .{ .tabulation = null };
+            },
+            .carriage_return => {
+                self.marks = self.marks.with(mark.carriage_return);
+                return .{ .tabulation = null };
+            },
+            .decimal_tabulation => return .{ .tabulation = special.argument },
+            .cancellation => {},
+            .stray_cliche => {
+                self.marks = self.marks.merged(.fromInt(row)).merged(incident).with(mark.stray_cliche);
+                self.interrupted = true;
+            },
+            .shift_half, .shift_zone => {
+                const half = special.function == .shift_half;
+                if (half != (zone <= 4) or !hasShifts(zone)) _ = self.refuse();
+                self.shift_read = @truncate(special.argument);
+            },
+            _ => _ = self.refuse(),
+        }
+        return .served;
+    }
+
+    /// A character inside a number. A tabulation there is an incident, and is left
+    /// for the word it belongs to.
+    fn readWithin(self: *Translation) error{WantsInput}!?Code {
+        const before = self.input;
+        const marks = self.marks;
+        switch (try self.readRow()) {
+            .served => return null,
+            .character => |entry| return @truncate(entry.code),
+            .tabulation => {
+                self.input = before;
+                self.marks = marks.merged(incident);
+                self.figures_due = 0;
+                return character.digit(0);
+            },
+        }
+    }
+
+    /// The word was as long as it can be, and its end is still to be read
+    /// (`tape-word-end`).
+    fn awaitsTabulation(self: *const Translation) bool {
+        const word = &self.word;
+        return self.phase.?.input == .tape and word.nature == .alphanumeric and word.translated and !word.ended;
+    }
+
+    fn readTabulation(self: *Translation) error{WantsInput}!void {
+        switch (try self.readRow()) {
+            .served => {},
+            .character => _ = self.refuse(),
+            .tabulation => |figures| {
+                self.word.ended = true;
+                self.figures_due = figures;
+            },
+        }
+    }
+
+    /// Figures stand at the right of their word, behind as many blanks as the
+    /// tabulation leaves over [cours p.92].
+    fn readFigure(self: *Translation) error{WantsInput}!?u4 {
+        const due = self.figures_due orelse {
+            switch (try self.readRow()) {
+                .served => {},
+                .character => _ = self.refuse(),
+                .tabulation => |figures| self.figures_due = figures orelse 0,
+            }
+            return null;
+        };
+        const left = self.current.left;
+        if (left > due) return 0;
+        const code = try self.readWithin() orelse return null;
+        if (self.figures_due == 0) return null;
+        self.figures_due = due - 1;
+        if (due > left) {
+            _ = self.refuse();
+            return null;
+        }
+        return @truncate(code);
+    }
+
+    /// False if it has only taken something from the tape that is no character.
+    fn apply(self: *Translation, operation: cliche_module.Operation) Wants!bool {
         switch (operation) {
             .t => {
                 self.word.translated = true;
-                if (self.word.nature == .alphanumeric) return self.writeCharacter(try self.readCharacter());
-                self.writeDigit(try self.readDigit());
+                if (self.word.nature == .alphanumeric) {
+                    self.writeCharacter(try self.readCharacter(.keep_case) orelse return false);
+                } else self.writeDigit(try self.readDigit() orelse return false);
             },
-            .e => _ = if (self.word.nature == .alphanumeric) try self.readCharacter() else try self.readDigit(),
+            .e => if (self.word.nature == .alphanumeric) {
+                _ = try self.readCharacter(.drop_case) orelse return false;
+            } else {
+                _ = try self.readDigit() orelse return false;
+            },
             .s => self.writeSpace(),
             .k => {
                 const constant: Code = if (self.word.nature == .binary) 1 else try self.hexade();
@@ -435,16 +665,23 @@ pub const Translation = struct {
             },
             else => unreachable,
         }
+        return true;
     }
 
     fn endRun(self: *Translation) void {
+        const reads = self.current.operation == .t or self.current.operation == .e;
+        if (reads and self.word.nature != .alphanumeric) self.figures_due = null;
         if (self.current.operation != .t) return;
+        if (self.phase.?.output == .tape and self.word.nature != .alphanumeric) {
+            if (!self.word.tabulated) self.beginFigures(0);
+            self.word.tabulated = false;
+        }
         if (self.word.held_space) self.put(6, character.space);
         self.word.held_space = false;
         self.word.certified = false;
     }
 
-    fn readCharacter(self: *Translation) Wants!Code {
+    fn readCharacter(self: *Translation, case: enum { keep_case, drop_case }) Wants!?Code {
         switch (self.phase.?.input) {
             .card => return self.interpretColumn(try self.nextColumn()),
             .storage => {
@@ -457,16 +694,41 @@ pub const Translation = struct {
             .processing => while (true) {
                 const code: Code = @intCast(try self.takeBits(6));
                 // Changes of case mean nothing on cards and paper [cours p.95].
-                const changes_case = code == 29 or code == 30;
+                const changes_case = code == upper_case or code == lower_case;
                 if (!changes_case or self.phase.?.output == .storage) return code;
+                self.word.case = @intFromBool(code == lower_case);
+            },
+            .tape => {
+                if (self.word.ended) return character.space;
+                const entry = switch (try self.readRow()) {
+                    .served => return null,
+                    .character => |entry| entry,
+                    .tabulation => |figures| {
+                        self.word.ended = true;
+                        self.figures_due = figures;
+                        return character.space;
+                    },
+                };
+                if (case == .keep_case and entry.category() != self.word.case) {
+                    self.word.case = entry.category();
+                    self.put(6, if (self.word.case == 1) lower_case else upper_case);
+                }
+                return @truncate(entry.code);
             },
             .print => unreachable,
         }
     }
 
-    fn readDigit(self: *Translation) Wants!u4 {
-        if (self.phase.?.input == .card) return @truncate(self.interpretColumn(try self.nextColumn()));
-        return @intCast(try self.takeBits(self.word.nature.width()));
+    fn readDigit(self: *Translation) Wants!?u4 {
+        return switch (self.phase.?.input) {
+            .card => try self.readCardDigit(),
+            .tape => try self.readFigure(),
+            else => @intCast(try self.takeBits(self.word.nature.width())),
+        };
+    }
+
+    fn readCardDigit(self: *Translation) error{WantsInput}!u4 {
+        return @truncate(self.interpretColumn(try self.nextColumn()));
     }
 
     fn takeBits(self: *Translation, width: u7) error{WantsInput}!u24 {
@@ -489,7 +751,8 @@ pub const Translation = struct {
     /// The wired pretranscoder gives the address in the matrix (`transcoder-wiring`).
     fn interpretColumn(self: *Translation, column: Column) Code {
         const address = character.codeOfColumn(column) orelse return self.refuse();
-        return @truncate(self.matrix.select(self.phase.?.quarter, address) orelse return self.refuse());
+        const entry = self.matrix.selectCharacter(.inQuarter(self.phase.?.zone, address)) orelse return self.refuse();
+        return @truncate(entry.code);
     }
 
     fn refuse(self: *Translation) Code {
@@ -502,14 +765,63 @@ pub const Translation = struct {
         switch (self.phase.?.output) {
             .card => self.punch(code),
             .processing, .print => self.put(6, code),
-            .storage => if (code == character.space) {
+            .storage, .tape => if (code == character.space) {
                 self.word.spaces += 1;
             } else if (self.word.spaces > 0) {
                 self.word.owed = code;
-            } else {
-                self.put(6, code);
-            },
+            } else self.pack(code),
         }
+    }
+
+    /// A character of a word in its true length.
+    fn pack(self: *Translation, code: Code) void {
+        if (self.phase.?.output == .tape) self.punchRow(code, 0) else self.put(6, code);
+    }
+
+    /// Punches a character, after a change of category if it needs one: the codes for
+    /// that stand at 29 and 30 [cours p.95].
+    fn punchRow(self: *Translation, code: Code, figures: u4) void {
+        const zone = self.phase.?.zone;
+        const case = self.word.case;
+        const entry = self.matrix.selectCharacter(.forTape(zone, code, case)) orelse {
+            _ = self.refuse();
+            return;
+        };
+        var holes: u7 = entry.code;
+        if (hasShifts(zone)) {
+            holes = @as(Code, @truncate(entry.code));
+            if (entry.category() != self.shift_punched) {
+                self.shift_punched = entry.category();
+                const shift = if (self.shift_punched == 1) lower_case else upper_case;
+                if (self.matrix.selectCharacter(.forTape(zone, shift, case))) |found| {
+                    self.output.give(8, self.rowOf(@as(Code, @truncate(found.code))));
+                } else _ = self.refuse();
+            }
+        }
+        self.output.give(8, self.rowOf(holes | figures | self.overlay_bits));
+        self.overlay_bits = 0;
+        self.overlay = .empty;
+    }
+
+    /// Zones 7 to 9 are for tape of 8 channels, one of them parity [cours p.94].
+    fn rowOf(self: *const Translation, holes: u7) Row {
+        return if (self.phase.?.zone >= 7) punched_tape.withParity(holes) else holes;
+    }
+
+    /// The decimal tabulation stands at 28, and its four lowest channels count the
+    /// figures (`decimal-tabulation`).
+    fn beginFigures(self: *Translation, count: u6) void {
+        const decimal_tabulation = 28;
+        self.word.tabulated = true;
+        self.punchRow(decimal_tabulation, std.math.cast(u4, count) orelse blk: {
+            _ = self.refuse();
+            break :blk 0;
+        });
+        const heading = &self.word.heading;
+        if (heading.owed_sign) |sign| self.punchRow(sign, 0);
+        if (heading.owed_exponent) |digits| for (digits) |digit| self.punchRow(character.digit(digit), 0);
+        heading.owed_sign = null;
+        heading.owed_exponent = null;
     }
 
     fn writeDigit(self: *Translation, value: u4) void {
@@ -518,6 +830,13 @@ pub const Translation = struct {
             .card => self.punch(character.digit(value)),
             .processing, .storage => self.put(self.word.nature.width(), value),
             .print => self.printDigit(value),
+            .tape => {
+                if (!self.word.tabulated) {
+                    if (value == 0 and !self.word.all_zeros) return;
+                    self.beginFigures(self.current.left);
+                }
+                self.punchRow(character.digit(value), 0);
+            },
         }
     }
 
@@ -537,6 +856,10 @@ pub const Translation = struct {
         switch (self.phase.?.output) {
             .card => self.punch(character.space),
             .print => self.put(6, character.space),
+            .tape => if (self.word.nature == .alphanumeric)
+                self.writeCharacter(character.space)
+            else
+                self.punchRow(character.space, 0),
             .processing, .storage => if (self.word.nature == .alphanumeric)
                 self.writeCharacter(character.space)
             else
@@ -548,6 +871,10 @@ pub const Translation = struct {
     fn writeConstant(self: *Translation, code: Code) void {
         switch (self.phase.?.output) {
             .card, .print => self.writeCharacter(code),
+            .tape => if (self.word.nature == .alphanumeric) {
+                self.word.translated = true;
+                self.writeCharacter(code);
+            } else self.punchRow(code, 0),
             .processing, .storage => if (self.word.nature == .alphanumeric) {
                 self.word.translated = true;
                 self.writeCharacter(code);
@@ -568,21 +895,23 @@ pub const Translation = struct {
     }
 
     fn punch(self: *Translation, code: Code) void {
-        const selected = self.matrix.select(self.phase.?.quarter, code) orelse self.refuse();
+        const selected: Code = if (self.matrix.selectCharacter(.inQuarter(self.phase.?.zone, code))) |entry| @truncate(entry.code) else self.refuse();
         // The wired post-transcoder (`transcoder-wiring`).
-        const column = character.columnOf(@truncate(selected)) orelse character.columnOf(self.refuse()).?;
+        const column = character.columnOf(selected) orelse character.columnOf(self.refuse()).?;
         self.output_card.give(&.{column.unionWith(self.overlay)});
         self.overlay = .empty;
         self.overlay_bits = 0;
     }
 
-    /// CQ. The first row read, the 9s, goes to position 1 (`card-marks`). Card columns stay under the head so that they can be read again
-    /// [cours p.103].
+    /// CQ. The first row read, the 9s, goes to position 1 (`card-marks`). Card columns
+    /// stay under the head so that they can be read again [cours p.103]. A row of tape
+    /// goes as it is, not through the matrix [cours p.92-93].
     fn sendToMarks(self: *Translation) Wants!void {
-        const bits: u24 = if (self.phase.?.input == .card)
-            (try self.peekColumn()).bits.mask
-        else
-            try self.takeBits(self.word.nature.width());
+        const bits: u24 = switch (self.phase.?.input) {
+            .card => (try self.peekColumn()).bits.mask,
+            .tape => try self.takeBits(8),
+            else => try self.takeBits(self.word.nature.width()),
+        };
         self.marks = self.marks.merged(.fromInt(bits));
     }
 };
@@ -592,13 +921,15 @@ test "any clichés and any data are gone through without harm" {
     const random = generator.random();
     const phases = [_][2]Form{
         .{ .card, .processing },    .{ .card, .storage },       .{ .processing, .card }, .{ .processing, .print },
-        .{ .processing, .storage }, .{ .storage, .processing }, .{ .storage, .storage },
+        .{ .processing, .storage }, .{ .storage, .processing }, .{ .storage, .storage }, .{ .tape, .processing },
+        .{ .processing, .tape },
     };
     for (0..3000) |_| {
         var translation: Translation = .{};
         for (&translation.matrix.memories, 0..) |*memory, index| {
             const code: Code = @truncate(index);
-            memory.codes = @splat(.of(code, code));
+            memory.codes = .{ .of(code, random.int(u7)), .ofFunction(code, @fromBackingInt(random.int(u3)), random.int(u4)) };
+            if (random.boolean()) memory.codes = @splat(.of(code, code));
         }
         const forms = phases[random.uintLessThan(usize, phases.len)];
         const phase: Phase = .{
@@ -606,7 +937,7 @@ test "any clichés and any data are gone through without harm" {
             .output = forms[1],
             .standard = @fromBackingInt(random.uintLessThan(u2, 3)),
             .plus_punched = random.boolean(),
-            .quarter = random.int(u2),
+            .zone = random.int(Zone),
         };
         translation.prepare(phase);
         for (0..400) |_| {

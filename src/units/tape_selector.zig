@@ -6,13 +6,18 @@
 //! blocks [cours p.148].
 
 const std = @import("std");
-const Catena = @import("../word/catena.zig").Catena;
+const catena = @import("../word/catena.zig");
+const Address = catena.Address;
+const Catena = catena.Catena;
 const OperandDirective = @import("../word/instruction.zig").OperandDirective;
 const tape_module = @import("../media/tape.zig");
 const Direction = tape_module.Direction;
 const Tape = tape_module.Tape;
 const word_time = tape_module.word_time;
 const Time = @import("../central/timing.zig").Time;
+const Presence = @import("../central/program_distributor.zig").Presence;
+const sheet_module = @import("../code_b/sheet.zig");
+const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
 const tape_drive = @import("tape_drive.zig");
@@ -81,7 +86,29 @@ const Mode = enum {
 const reach = [5][2]tape_drive.Number{ .{ 1, 12 }, .{ 1, 12 }, .{ 5, 16 }, .{ 13, 24 }, .{ 13, 24 } };
 const drives_per_group = 24;
 
+/// Directives in code B. Only those that name a drive have an operand
+/// [cours p.146-147].
+const directives = struct {
+    pub fn assemble(sheet: *const Sheet) sheet_module.Error!u20 {
+        if (sheet.operationNamed(Execution)) |execution| {
+            try sheet.expectNoOperand();
+            return sheet_module.pack(Operation.execute, .{ .address = @backingInt(execution) });
+        } else |_| return sheet_module.pack(try sheet.operationNamed(Operation), try sheet.operand());
+    }
+
+    pub fn list(characteristic: u20, line: Address) sheet_module.NotExpressible!Sheet {
+        const directive: OperandDirective = @bitCast(characteristic);
+        const operation: Operation = @fromBackingInt(directive.code);
+        if (operation != .execute) return (try Sheet.of(operation)).withOperand(directive.operand, line);
+        return .of(@as(Execution, @fromBackingInt(directive.operand.address)));
+    }
+};
+
 pub const TapeSelector = struct {
+    pub const presence: Presence = .takes_operand;
+    pub const code_b = directives;
+
+    gpa: std.mem.Allocator,
     /// 1 to 10, in two groups of five.
     number: u4,
     drives: *tape_drive.Bank,
@@ -119,17 +146,22 @@ pub const TapeSelector = struct {
 
     const Label = enum(u3) { begins, word, ends, drive_free };
 
-    pub fn init(gpa: std.mem.Allocator, number: u4, drives: *tape_drive.Bank) !TapeSelector {
+    pub fn init(setup: port_module.Setup) port_module.Error!TapeSelector {
         // The two length words come with the block [cours p.142].
-        return .{ .number = number, .drives = drives, .buffer = try gpa.alloc(Catena, tape_module.max_block + 2) };
+        return .{
+            .gpa = setup.gpa,
+            .number = @intCast(setup.index),
+            .drives = setup.drives,
+            .buffer = try setup.gpa.alloc(Catena, tape_module.max_block + 2),
+        };
     }
 
-    pub fn deinit(self: *TapeSelector, gpa: std.mem.Allocator) void {
-        gpa.free(self.buffer);
+    pub fn deinit(self: *TapeSelector) void {
+        self.gpa.free(self.buffer);
         self.* = undefined;
     }
 
-    pub fn handle(self: *TapeSelector, input: port_module.Input, port: *Port) std.mem.Allocator.Error!void {
+    pub fn handle(self: *TapeSelector, input: port_module.Input, port: *Port) port_module.Error!void {
         switch (input) {
             .directive => |bits| self.receive(@bitCast(bits), port),
             .woken => self.beginNext(port, .from_rest),
@@ -139,6 +171,7 @@ pub const TapeSelector = struct {
                 run.unanswered -= 1;
             },
             .stored => self.running.?.unanswered -= 1,
+            .obeyed => unreachable,
             .elapsed => |label| switch (@as(Label, @fromBackingInt(label))) {
                 .drive_free => self.beginNext(port, .from_rest),
                 .begins => self.enterItem(port),
@@ -408,7 +441,7 @@ test "the drives each selector reaches [cours p.145]" {
     const cases = [_]struct { u4, u15, u15 }{ .{ 1, 1, 12 }, .{ 2, 1, 12 }, .{ 3, 5, 16 }, .{ 5, 13, 24 }, .{ 6, 25, 36 }, .{ 8, 29, 40 }, .{ 10, 37, 48 } };
     for (cases) |case| {
         const number, const first, const last = case;
-        const selector: TapeSelector = .{ .number = number, .drives = undefined, .buffer = &.{} };
+        const selector: TapeSelector = .{ .gpa = undefined, .number = number, .drives = undefined, .buffer = &.{} };
         try std.testing.expectEqual(null, selector.reached(first - 1));
         try std.testing.expectEqual(first, selector.reached(first).?);
         try std.testing.expectEqual(last, selector.reached(last).?);

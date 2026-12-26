@@ -116,6 +116,59 @@ pub fn build(b: *std.Build) void {
     );
     test_step.dependOn(&answered.step);
 
+    const tape_punched = b.addRunArtifact(emulator);
+    tape_punched.addArgs(&.{ "run", "--peba" });
+    const stock = tape_punched.addOutputFileArg("stock.ptp");
+    tape_punched.addFileArg(b.path("examples/tape_punch.g60"));
+    const tape_listed = b.addRunArtifact(emulator);
+    tape_listed.addArgs(&.{ "run", "--leba" });
+    tape_listed.addFileArg(stock);
+    tape_listed.addFileArg(b.path("examples/tape_list.g60"));
+    tape_listed.expectStdOutEqual(
+        \\At rest at 968870 us
+        \\
+        \\ROULEMENT 32  12      *149,95
+        \\VIS M6 X 20  400          ,35
+        \\COURROIE A40   3       *82,50
+        \\The printer calls the operator (green lamp)
+        \\
+    );
+    test_step.dependOn(&tape_listed.step);
+
+    const zones_listed = b.addRunArtifact(emulator);
+    zones_listed.addArgs(&.{ "run", "--leba" });
+    zones_listed.addFileArg(stock);
+    zones_listed.addFileArg(b.path("examples/tape_zones.g60"));
+    zones_listed.expectStdOutEqual(
+        \\At rest at 968870 us
+        \\
+        \\ROULEMENT 32  12      *149,95
+        \\VIS M6 X 20  400          ,35
+        \\COURROIE A40   3       *82,50
+        \\The printer calls the operator (green lamp)
+        \\
+    );
+    test_step.dependOn(&zones_listed.step);
+
+    const cards_punched = b.addRunArtifact(emulator);
+    cards_punched.addArgs(&.{ "run", "--stacker" });
+    const deck = cards_punched.addOutputFileArg("stock.crd");
+    cards_punched.addFileArg(b.path("examples/card_punch.g60"));
+    const cards_listed = b.addRunArtifact(emulator);
+    cards_listed.addArgs(&.{ "run", "--cards" });
+    cards_listed.addFileArg(deck);
+    cards_listed.addFileArg(b.path("examples/card_list.g60"));
+    cards_listed.expectStdOutEqual(
+        \\At rest at 2359070 us
+        \\
+        \\ROULEMENT 32     12    *149,95
+        \\VIS M6 X 20     400        ,35
+        \\COURROIE A40      3     *82,50
+        \\The card unit calls the operator (green lamp)
+        \\
+    );
+    test_step.dependOn(&cards_listed.step);
+
     const checker = b.addExecutable(.{
         .name = "check_citations",
         .root_module = b.createModule(.{

@@ -2,7 +2,6 @@
 //! it fetches from core itself [cours p.85-86, p.100-103].
 
 const std = @import("std");
-const Catena = @import("../word/catena.zig").Catena;
 const character = @import("../word/character.zig");
 
 /// First five bits. The values are ours (`code-a-values`).
@@ -38,6 +37,14 @@ pub const Operation = enum(u5) {
     /// Send a character to the qualitative word, and return.
     cq,
     _,
+
+    /// A main positioning or a return to the programme.
+    pub fn endsWord(self: Operation) bool {
+        return switch (self) {
+            .none, .ce, .tz, .t, .e, .s, .k, .r => false,
+            else => true,
+        };
+    }
 
     fn isRepeatable(self: Operation) bool {
         return switch (self) {

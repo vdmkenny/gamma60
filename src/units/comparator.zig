@@ -9,6 +9,8 @@ const Catena = @import("../word/catena.zig").Catena;
 const comparison = @import("../word/comparison.zig");
 const timing = @import("../central/timing.zig");
 const Address = @import("../word/catena.zig").Address;
+const Presence = @import("../central/program_distributor.zig").Presence;
+const OperandForm = @import("../code_b/sheet.zig").OperandForm;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
 
@@ -39,6 +41,9 @@ pub const Comparator = struct {
     /// Changes with every directive, to tell late words from current ones.
     turn: u1 = 0,
     finished: bool = true,
+
+    pub const presence: Presence = .takes_operand;
+    pub const code_b = OperandForm(Operation);
 
     const variable = 0;
 
@@ -107,9 +112,9 @@ pub const Comparator = struct {
         }
     };
 
-    pub fn handle(self: *Comparator, input: port_module.Input, port: *Port) void {
+    pub fn handle(self: *Comparator, input: port_module.Input, port: *Port) port_module.Error!void {
         switch (input) {
-            .woken => {},
+            .woken, .obeyed => {},
             .directive => |bits| self.start(@bitCast(bits), port),
             .elapsed => |label| switch (@as(Label, @fromBackingInt(@intCast(label)))) {
                 .ask_first, .ask_second, .ask_third => self.ask(@intCast(label), port),
