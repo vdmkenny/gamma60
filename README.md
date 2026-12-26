@@ -201,6 +201,20 @@ a unit's name answers.
 | Code B assembler and lister | done for the units above |
 | Desk: lamps, keys, switches, step modes, registers, switching on, operator's intervention, typewriter with paper tape | done; its directives are ours, as no source prints them |
 
+### Not built
+
+Two things are known to have existed, but the sources found so far say too little to
+build them:
+
+- **The incident programme.** A fault in the machine could start a programme that tried
+  to repair it, or stop only the work that depended on it. Here every such fault stops
+  the run. Missing: where that programme started, and how it learned what went wrong
+  (`central-faults` in the register).
+- **AP3**, the language for scientific work. Only a summary of half a page was found
+  (`poyen` in the bibliography). Missing: its grammar, or a programme written in it.
+
+If you know of a document that has either, please open an issue.
+
 ## How far to trust it
 
 Every contradiction between sources, every inference and every unknown is in
