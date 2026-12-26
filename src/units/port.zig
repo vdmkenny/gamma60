@@ -1,0 +1,105 @@
+//! What connects an element to the central unit. An element receives inputs and
+//! answers with orders; it never reaches into the rest of the machine.
+
+const std = @import("std");
+const Catena = @import("../word/catena.zig").Catena;
+const Stream = @import("../central/data_distributor.zig").Stream;
+const Time = @import("../central/timing.zig").Time;
+
+pub const Input = union(enum) {
+    /// The 20 bits of a directive, with any operand already resolved.
+    directive: u20,
+    /// A word the element asked for.
+    word: struct { stream: Stream, word: Catena },
+    /// A word the element sent has been written.
+    stored,
+    /// The delay started under this label is over.
+    elapsed: Stream,
+    /// Something outside the machine has changed, such as an operator's action.
+    woken,
+};
+
+/// Position of the mark that groups all of an element's incidents [cours p.78].
+pub const incident_position = 24;
+pub const incident: Catena = .marked(&.{incident_position});
+
+/// Beside a machine that needs the operator: green after a normal end, red after an
+/// incident [cours p.135, p.148].
+pub const Lamp = enum { off, green, red };
+
+/// How a directive names a current-address register: 0 to 3 let it progress,
+/// Z U D T leave it as it was. `internal` names the unit's own register instead:
+/// P in the arithmetic unit, L in the logic unit [cours p.69, p.112].
+pub const Selector = packed struct(u4) {
+    register: u2 = 0,
+    held: bool = false,
+    internal: bool = false,
+};
+
+pub const Port = struct {
+    now: Time,
+    /// Which of the unit's elements the next orders speak for. Only tape selectors
+    /// have two.
+    side: u1 = 0,
+    buffer: [capacity]Sent = undefined,
+    len: usize = 0,
+
+    /// The arithmetic unit asks for the most at once: two numbers of two words.
+    const capacity = 4;
+
+    pub const Sent = struct { side: u1, order: Order };
+
+    pub const Access = struct { register: u2, step: i4 = 1, stream: Stream = 0 };
+
+    pub const Order = union(enum) {
+        read: Access,
+        write: struct { access: Access, word: Catena },
+        wait: struct { duration: Time, label: Stream },
+        /// The directive is done. Raises a request with this qualitative word.
+        finish: Catena,
+    };
+
+    pub fn orders(self: *const Port) []const Sent {
+        return self.buffer[0..self.len];
+    }
+
+    pub fn read(self: *Port, access: Access) void {
+        self.give(.{ .read = access });
+    }
+
+    pub fn write(self: *Port, access: Access, word: Catena) void {
+        self.give(.{ .write = .{ .access = access, .word = word } });
+    }
+
+    /// Transfers `count` words on streams 0 up. A held register returns to its
+    /// first value with the last word [cours p.66] (`held-registers`).
+    pub fn readAll(self: *Port, selector: Selector, first_stream: Stream, count: u3) void {
+        for (0..count) |index| self.read(accessAt(selector, first_stream, index, count));
+    }
+
+    pub fn writeAll(self: *Port, selector: Selector, words: []const Catena) void {
+        for (words, 0..) |word, index| self.write(accessAt(selector, 0, index, words.len), word);
+    }
+
+    pub fn wait(self: *Port, duration: Time, label: Stream) void {
+        self.give(.{ .wait = .{ .duration = duration, .label = label } });
+    }
+
+    pub fn finish(self: *Port, qualitative: Catena) void {
+        self.give(.{ .finish = qualitative });
+    }
+
+    fn accessAt(selector: Selector, first_stream: Stream, index: usize, count: usize) Access {
+        const last = index + 1 == count;
+        return .{
+            .register = selector.register,
+            .step = if (selector.held and last) 1 - @as(i4, @intCast(count)) else 1,
+            .stream = first_stream + @as(Stream, @intCast(index)),
+        };
+    }
+
+    fn give(self: *Port, order: Order) void {
+        self.buffer[self.len] = .{ .side = self.side, .order = order };
+        self.len += 1;
+    }
+};

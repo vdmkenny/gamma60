@@ -1,0 +1,37 @@
+* Adds up an invoice of three lines while a drum block is read, then joins.
+* The numbers on the right are line numbers, which "R" addresses count in.
+.origin 1000
+SIMU     11R                                      0
+                                                  1
+ARIT                                              2
+                                                  3
+   G0    25R  first quantity                      4
+   G1    23R  total                               5
+ MULN   00P   quantity x price, kept in P         6
+ ADDP  2PUU   added to the total                  7
+  DI     20R  lines left?                         8
+  15      6R                                      9
+  31     16R                                     10
+TAMB      1   the second branch                  11
+                                                 12
+   G0     0M                                     13
+ DAO      0                                      14
+ TTR      5                                      15
+LOGI1         waits for both branches            16
+                                                 17
+  PC     22R  marks the end                      18
+STOP                                             19
+* Two more passes after the first, twice as DI requires.
+.word 2
+.word 2
+.word 0
+* Total, with two decimals.
+.number 0 2
+* Quantity and price, three times.
+.number 3 0
+.number 1250 2
+.number 10 0
+.number 99 2
+.number 1 0
+.number 14900 2
+.memory 5

@@ -1,0 +1,89 @@
+//! Reading the files named on a command line, for programs that end with a
+//! message when one is missing or wrong.
+
+const std = @import("std");
+const Io = std.Io;
+const fatal = std.process.fatal;
+const gamma60 = @import("gamma60");
+const assembler = gamma60.assembler;
+const Machine = gamma60.machine.Machine;
+const tape_drive = gamma60.tape_drive;
+const tape_file = gamma60.tape_file;
+
+const max_file_size: Io.Limit = .limited(1 << 20);
+
+pub fn readProgram(arena: std.mem.Allocator, io: Io, path: []const u8) assembler.Program {
+    const source = Io.Dir.cwd().readFileAlloc(io, path, arena, max_file_size) catch |err|
+        fatal("cannot read {s}: {t}", .{ path, err });
+    var diagnostic: assembler.Diagnostic = .{};
+    return assembler.assemble(arena, source, &diagnostic) catch |err|
+        fatal("{s}:{d}: {t}", .{ path, diagnostic.line, err });
+}
+
+pub fn readConfig(arena: std.mem.Allocator, io: Io, path: []const u8) !gamma60.machine.Config {
+    const source = Io.Dir.cwd().readFileAllocOptions(io, path, arena, max_file_size, .of(u8), 0) catch |err|
+        fatal("cannot read {s}: {t}", .{ path, err });
+    var diagnostics: std.zon.parse.Diagnostics = undefined;
+    return std.zon.parse.fromSlice(gamma60.machine.Config, .{
+        .gpa = arena,
+        .arena = arena,
+        .source = source,
+        .diagnostics = &diagnostics,
+    }) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.ParseZon => diagnostics.fatal(path),
+    };
+}
+
+/// A tape file to put on a drive, given as "5=stock.tap".
+pub const Mounting = struct {
+    drive: tape_drive.Number,
+    path: []const u8,
+
+    pub fn parse(text: []const u8) error{InvalidMounting}!Mounting {
+        const number, const path = std.mem.cutScalar(u8, text, '=') orelse return error.InvalidMounting;
+        const drive = parseDrive(number) catch return error.InvalidMounting;
+        if (path.len == 0) return error.InvalidMounting;
+        return .{ .drive = drive, .path = path };
+    }
+};
+
+pub fn parseDrive(text: []const u8) error{InvalidDrive}!tape_drive.Number {
+    const number = std.fmt.parseInt(tape_drive.Number, text, 10) catch return error.InvalidDrive;
+    return if (number >= 1 and number <= tape_drive.count) number else error.InvalidDrive;
+}
+
+/// A file that does not exist yet stands for a new tape.
+pub fn mountTapes(gpa: std.mem.Allocator, io: Io, machine: *Machine, mountings: []const Mounting, protected: []const tape_drive.Number) !void {
+    for (mountings) |mounting| {
+        var tape = readTape(gpa, io, mounting.path);
+        errdefer tape.deinit();
+        machine.mount(mounting.drive, tape) catch fatal("drive {d} has a tape already", .{mounting.drive});
+    }
+    for (protected) |number| machine.drives.at(number).write_protected = true;
+}
+
+fn readTape(gpa: std.mem.Allocator, io: Io, path: []const u8) gamma60.tape.Tape {
+    const max_tape_size: Io.Limit = .limited(1 << 26);
+    const file = Io.Dir.cwd().readFileAlloc(io, path, gpa, max_tape_size) catch |err| switch (err) {
+        error.FileNotFound => return .{ .gpa = gpa },
+        else => fatal("cannot read {s}: {t}", .{ path, err }),
+    };
+    defer gpa.free(file);
+    return tape_file.read(gpa, file) catch |err| fatal("{s}: {t}", .{ path, err });
+}
+
+/// Writes back the tapes that were recorded on.
+pub fn saveTapes(io: Io, machine: *Machine, mountings: []const Mounting) !void {
+    for (mountings) |mounting| {
+        const tape = &machine.drives.at(mounting.drive).tape.?;
+        if (!tape.changed) continue;
+        var file = try Io.Dir.cwd().createFile(io, mounting.path, .{});
+        defer file.close(io);
+        var buffer: [4096]u8 = undefined;
+        var writer = file.writer(io, &buffer);
+        try tape_file.write(tape, &writer.interface);
+        try writer.interface.flush();
+        tape.changed = false;
+    }
+}

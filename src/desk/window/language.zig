@@ -1,0 +1,152 @@
+//! Everything the desk says, in each language. A text missing from a language
+//! does not compile. The English terms are those of the 1961 manual and the
+//! French ones those of the course; code B stays as Bull wrote it.
+
+const std = @import("std");
+const gamma60 = @import("gamma60");
+const Kind = gamma60.element.Kind;
+const Machine = gamma60.machine.Machine;
+
+pub const Language = enum {
+    en,
+    fr,
+
+    pub fn text(self: Language) *const Text {
+        return switch (self) {
+            .en => &english,
+            .fr => &french,
+        };
+    }
+
+    pub fn name(self: Language) []const u8 {
+        return switch (self) {
+            .en => "ENGLISH",
+            .fr => "FRANÇAIS",
+        };
+    }
+};
+
+/// Reasons for which the central unit stops.
+pub const Fault = enum {
+    check_digit,
+    address,
+    code,
+    element,
+    directive,
+    request,
+    busy,
+    other,
+
+    pub fn of(err: Machine.Error) Fault {
+        return switch (err) {
+            error.CheckFailure => .check_digit,
+            error.AddressOutOfRange => .address,
+            error.UnassignedCode => .code,
+            error.UnknownElement => .element,
+            error.StrayDirective => .directive,
+            error.RequestWithoutAddress => .request,
+            error.ElementBusy => .busy,
+            error.Suspended, error.TooManyTransfers, error.OutOfMemory => .other,
+        };
+    }
+};
+
+/// What the line at the bottom explains when it is pointed at.
+pub const Hint = enum {
+    none,
+    start,
+    halt,
+    step,
+    clear,
+    each_cycle,
+    each_complete_instruction,
+    at_address,
+    at_instruction,
+    program,
+    follow,
+    page,
+    printer,
+    printer_start,
+    units,
+    memory,
+    address_keys,
+    word_keys,
+    read,
+    write,
+    distributor,
+    drives,
+    drive,
+    speed,
+    language,
+};
+
+fn PerValue(comptime Enum: type) type {
+    return std.enums.EnumFieldStruct(Enum, []const u8, null);
+}
+
+pub const Text = struct {
+    // Control bar.
+    start: []const u8,
+    halt: []const u8,
+    step: []const u8,
+    clear: []const u8,
+    running: []const u8,
+    halted: []const u8,
+    ready: []const u8,
+    at_rest: []const u8,
+    incident: []const u8,
+    at: []const u8,
+    nothing_left: []const u8,
+    waits_printer: []const u8,
+    waits_drive: []const u8,
+    refused_read: []const u8,
+    refused_write: []const u8,
+    stop_after: []const u8,
+    each_cycle: []const u8,
+    each_complete_instruction: []const u8,
+    at_address: []const u8,
+    at_instruction: []const u8,
+    faults: PerValue(Fault),
+
+    // Plates.
+    program: []const u8,
+    page_back: []const u8,
+    page_on: []const u8,
+    follow: []const u8,
+    printer: []const u8,
+    nothing_printed: []const u8,
+    no_printer: []const u8,
+    printer_calls: []const u8,
+    printer_start: []const u8,
+    units: []const u8,
+    elements: PerValue(Kind),
+    free: []const u8,
+    waits: []const u8,
+    works: []const u8,
+    marks: []const u8,
+    memory: []const u8,
+    address: []const u8,
+    word: []const u8,
+    read: []const u8,
+    write: []const u8,
+    distributor: []const u8,
+    current_address: []const u8,
+    serving: []const u8,
+    return_address: []const u8,
+    recall: []const u8,
+    nobody: []const u8,
+    tape_drives: []const u8,
+    no_tapes: []const u8,
+    speed: []const u8,
+    hints: PerValue(Hint),
+};
+
+const english: Text = @import("text/en.zon");
+const french: Text = @import("text/fr.zon");
+
+/// The text of one value of an enumeration.
+pub fn of(texts: anytype, value: anytype) []const u8 {
+    return switch (value) {
+        inline else => |tag| @field(texts, @tagName(tag)),
+    };
+}

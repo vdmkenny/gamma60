@@ -1,0 +1,61 @@
+* Prints ten towns, puts them in alphabetical order where they stand, and prints them
+* again. Each town is compared with the one before it. If it belongs earlier, the two
+* change places and it is compared once more; if not, it is the turn of the next town.
+.origin 1000
+IMPR                                                 0
+                                                     1
+   G0    42R                                         2
+ IMP      1   as they come                           3
+COMP                                                 4
+                                                     5
+  TA     35RS                                        6
+  24     29R  the end of the list                    7
+   G0    35RS                                        8
+   G1    35RS                                        9
+   S1     3                                         10
+ CMP1     3   this town and the one before          11
+  02     17R                                        12
+   G0    35RS                                       13
+   A0     3                                         14
+   R0    35R  in place: the next one                15
+  31      6R                                        16
+   G0    35RS                                       17
+   G1    36R                                        18
+ TRR1     3   this one aside                        19
+   S0     6                                         20
+   G1    35RS                                       21
+ TRR1     3   the one before takes its place        22
+   G0    36R                                        23
+   G1    35RS                                       24
+   S1     3                                         25
+   R1    35R                                        26
+ TRR1     3   and it goes one place up              27
+  31      6R                                        28
+IMPR                                                29
+                                                    30
+   G0    42R                                        31
+ IMP      1   in order                              32
+ DMF          end of file: the green lamp           33
+STOP                                                34
+* The place of the town to look at, from the second on.
+.word 2025
+.word 0
+.word 0
+.word 0
+* A blank comes before any letter, so no town goes higher than the first place.
+.word 0
+.word 0
+.word 0
+* Twelve characters, three words, for each town: one printed line in all.
+.text STRASBOURG
+.text CHARLEROI
+.text MONTPELLIER
+.text ROTTERDAM
+.text DUNKERQUE
+.text LUXEMBOURG
+.text CHERBOURG
+.text ANGOULEME
+.text PERPIGNAN
+.text CARCASSONNE
+* The leftmost bit, which no letter has, ends the list.
+.word 40000000

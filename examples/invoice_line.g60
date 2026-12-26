@@ -1,0 +1,27 @@
+* Multiplies a quantity by a price and lays out a line of an invoice for the
+* printer. Run with -d 2000 -d 2001 and so on to 2010 to read the line.
+.origin 1000
+ARIT                                              0
+                                                  1
+   G0    19R  quantity                            2
+   G1    21R  price                               3
+   G2    23R  total                               4
+ MULP 02012   two decimals                        5
+TRAD                                              6
+                                                  7
+ TIPP         processing form to printer          8
+   G0    16R  name, quantity, price, total        9
+   G1  2000   the line                           10
+   G2    25R  the cliches                        11
+ RCL                                             12
+ FIN                                             13
+STOP                                             14
+                                                 15
+.text ROULEMENT 32
+.number 12 0
+.number 14995 2
+.number 0 2
+.cliche MA TL 12 SU
+.cliche NA EL 07 TL 03 SL 02
+.cliche NA CE TL 08 KU , TL 02 SL 02
+.cliche NA CE TL 08 KU , TL 02 RP

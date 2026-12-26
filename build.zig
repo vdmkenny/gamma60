@@ -1,0 +1,160 @@
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+
+    const gamma60 = b.addModule("gamma60", .{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    gamma60.addAnonymousImport("sort.g60", .{ .root_source_file = b.path("examples/sort.g60") });
+    const clap = b.dependency("clap", .{ .target = target, .optimize = optimize }).module("clap");
+    const command_line = b.createModule(.{
+        .root_source_file = b.path("src/command_line.zig"),
+        .imports = &.{.{ .name = "gamma60", .module = gamma60 }},
+    });
+
+    const emulator = b.addExecutable(.{
+        .name = "gamma60",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "gamma60", .module = gamma60 },
+                .{ .name = "clap", .module = clap },
+                .{ .name = "command_line", .module = command_line },
+            },
+        }),
+    });
+    b.installArtifact(emulator);
+
+    const run = b.addRunArtifact(emulator);
+    run.addPassthruArgs();
+    b.step("run", "Run the emulator").dependOn(&run.step);
+
+    // The window needs a C++ compiler and packages that the rest does not.
+    if (b.option(bool, "desk", "Also build gamma60-desk, the operator's desk in a window") orelse false) {
+        addDesk(b, target, optimize, &.{
+            .{ .name = "gamma60", .module = gamma60 },
+            .{ .name = "clap", .module = clap },
+            .{ .name = "command_line", .module = command_line },
+        });
+    }
+
+    const run_tests = b.addRunArtifact(b.addTest(.{ .root_module = gamma60 }));
+    const test_step = b.step("test", "Run the tests");
+    test_step.dependOn(&run_tests.step);
+
+    // 3 at 12.50, 10 at 0.99 and 1 at 149.00: exponent 48, mantissa 0000019640.
+    expectRun(b, test_step, emulator, "examples/invoice.g60", &.{ "1023", "1024" },
+        \\At rest at 20770 us
+        \\ 1023  22000000  |R   |
+        \\ 1024  00313100  | YY |
+        \\
+    );
+    // 12 at 149.95.
+    expectRun(b, test_step, emulator, "examples/invoice_line.g60", &.{ "2000", "2002", "2003", "2008", "2009", "2010" },
+        \\At rest at 1940 us
+        \\ 2000  22172514  |ROUL|
+        \\ 2002  24004342  |T 32|
+        \\ 2003  00004142  |  12|
+        \\ 2008  00005241  |  *1|
+        \\ 2009  47515153  |799,|
+        \\ 2010  44400000  |40  |
+        \\
+    );
+
+    // Printed at the full speed of five lines a second.
+    expectRun(b, test_step, emulator, "examples/invoice_list.g60", &.{},
+        \\At rest at 1168710 us
+        \\DESIGNATION  QTE         PRIX        TOTAL
+        \\ROULEMENT 32  12      *149,95     *1799,40
+        \\VIS M6 X 20  400          ,35      *140,00
+        \\COURROIE A40   3       *82,50      *247,50
+        \\
+        \\TOTAL                             *2186,90
+        \\The printer calls the operator (green lamp)
+        \\
+    );
+
+    const checker = b.addExecutable(.{
+        .name = "check_citations",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/check_citations.zig"),
+            .target = b.graph.host,
+            .imports = &.{.{ .name = "gamma60", .module = gamma60 }},
+        }),
+    });
+    const run_checker = b.addRunArtifact(checker);
+    run_checker.addDirectoryArg(b.path("src"));
+    // The directory's contents are not tracked as inputs.
+    run_checker.has_side_effects = true;
+    const check_step = b.step("check", "Check formatting and citations");
+    check_step.dependOn(&run_checker.step);
+    check_step.dependOn(&b.addFmt(.{ .paths = &.{ b.path("src"), b.path("tools"), b.path("build.zig") }, .check = true }).step);
+
+    const docs = b.addUpdateSourceFiles();
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "bibliography", "docs/BIBLIOGRAPHY.md" },
+        .{ "register", "docs/REGISTER.md" },
+    }) |document| {
+        const command, const path = document;
+        const write = b.addRunArtifact(emulator);
+        write.addArg(command);
+        docs.addCopyFileToSource(write.captureStdOut(.{}), path);
+    }
+    b.step("docs", "Write the bibliography and the register").dependOn(&docs.step);
+}
+
+fn addDesk(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    imports: []const std.Build.Module.Import,
+) void {
+    // Each returns null on the first pass, while its package is being fetched.
+    const zgui = b.lazyDependency("zgui", .{ .target = target, .optimize = optimize, .backend = .glfw_opengl3 }) orelse return;
+    const zglfw = b.lazyDependency("zglfw", .{ .target = target, .optimize = optimize }) orelse return;
+    const zopengl = b.lazyDependency("zopengl", .{ .target = target }) orelse return;
+
+    const desk = b.addExecutable(.{
+        .name = "gamma60-desk",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/desk/window/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = imports,
+        }),
+    });
+    desk.root_module.addImport("zgui", zgui.module("root"));
+    const imgui = zgui.artifact("imgui");
+    // Without this GLFW's header asks for the system's OpenGL headers, which
+    // nothing here uses.
+    imgui.root_module.addCMacro("GLFW_INCLUDE_NONE", "");
+    if (target.result.os.tag == .macos) {
+        const system_sdk = b.lazyDependency("system_sdk", .{}) orelse return;
+        for ([_]*std.Build.Module{ imgui.root_module, desk.root_module }) |module| {
+            module.addFrameworkPath(system_sdk.path("macos12/System/Library/Frameworks"));
+            module.addSystemIncludePath(system_sdk.path("macos12/usr/include"));
+            module.addLibraryPath(system_sdk.path("macos12/usr/lib"));
+        }
+    }
+    desk.root_module.linkLibrary(imgui);
+    desk.root_module.addImport("zglfw", zglfw.module("root"));
+    desk.root_module.linkLibrary(zglfw.artifact("glfw"));
+    desk.root_module.addImport("zopengl", zopengl.module("root"));
+    b.installArtifact(desk);
+}
+
+/// Runs an example and compares what it prints, with some words of core.
+fn expectRun(b: *std.Build, step: *std.Build.Step, emulator: *std.Build.Step.Compile, path: []const u8, addresses: []const []const u8, output: []const u8) void {
+    const run = b.addRunArtifact(emulator);
+    run.addArg("run");
+    for (addresses) |address| run.addArgs(&.{ "--dump", address });
+    run.addFileArg(b.path(path));
+    run.expectStdOutEqual(output);
+    step.dependOn(&run.step);
+}

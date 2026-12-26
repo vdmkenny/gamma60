@@ -1,0 +1,58 @@
+//! An emulator of the Bull Gamma 60 (1960), built from Bull's own documents.
+//!
+//! Comments cite sources as [key page]; the keys are in docs/BIBLIOGRAPHY.md.
+//! A name in backquotes and parentheses, as in (`core-cycle`), points to an entry
+//! of docs/REGISTER.md: a contradiction, an inference or an unknown.
+
+pub const catena = @import("word/catena.zig");
+pub const paper = @import("media/paper.zig");
+pub const tape = @import("media/tape.zig");
+pub const port = @import("units/port.zig");
+pub const printer = @import("units/printer.zig");
+pub const tape_drive = @import("units/tape_drive.zig");
+pub const tape_file = @import("media/tape_file.zig");
+pub const character = @import("word/character.zig");
+pub const card = @import("media/card.zig");
+pub const decimal = @import("word/decimal.zig");
+pub const instruction = @import("word/instruction.zig");
+pub const element = @import("central/element.zig");
+pub const timing = @import("central/timing.zig");
+pub const program_distributor = @import("central/program_distributor.zig");
+pub const machine = @import("machine.zig");
+pub const assembler = @import("code_b/assembler.zig");
+pub const listing = @import("code_b/listing.zig");
+pub const control = @import("desk/control.zig");
+pub const evidence = @import("evidence/evidence.zig");
+
+test {
+    _ = catena;
+    _ = character;
+    _ = card;
+    _ = @import("units/cliche.zig");
+    _ = @import("units/translation.zig");
+    _ = @import("units/transcoder.zig");
+    _ = decimal;
+    _ = instruction;
+    _ = element;
+    _ = program_distributor;
+    _ = machine;
+    _ = assembler;
+    _ = listing;
+    _ = control;
+    _ = evidence;
+    _ = @import("central/core_store.zig");
+    _ = @import("central/data_distributor.zig");
+    _ = @import("central/event_queue.zig");
+    _ = @import("central/recall_chain.zig");
+    _ = @import("units/arithmetic.zig");
+    _ = @import("units/comparator.zig");
+    _ = @import("units/drum.zig");
+    _ = @import("units/logic.zig");
+    _ = @import("units/tape_selector.zig");
+    _ = tape;
+    _ = paper;
+    _ = printer;
+    _ = tape_drive;
+    _ = tape_file;
+    _ = @import("worked_examples.zig");
+}

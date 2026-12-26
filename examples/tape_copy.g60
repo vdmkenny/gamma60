@@ -1,0 +1,37 @@
+* Records a block of 16 words on drive 5, rewinds, reads it back elsewhere, then
+* calls the operator. Run with --tape 5=<file>.
+.origin 1000
+DERU      1                                       0
+                                                  1
+ ECR      5   prepare to record                   2
+   G0    16R  the block, with its two lengths     3
+ TRA                                              4
+ ECM          a mark block after it               5
+ REB      5   rewind                              6
+ LAV      5   prepare to read forwards            7
+   G0  2000                                       8
+ TRA          waits until the tape is rewound     9
+  23     13R  not read well?                     10
+ MAN      5   done: green lamp                   11
+STOP                                             12
+ MAI      5   trouble: red lamp                  13
+STOP                                             14
+                                                 15
+.word 20
+.word 1
+.word 2
+.word 3
+.word 4
+.word 5
+.word 6
+.word 7
+.word 10
+.word 11
+.word 12
+.word 13
+.word 14
+.word 15
+.word 16
+.word 17
+.word 20
+.word 20
