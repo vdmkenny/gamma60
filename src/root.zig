@@ -75,5 +75,6 @@ test {
     _ = @import("tests/printer.zig");
     _ = @import("tests/paper_tape.zig");
     _ = @import("tests/cards.zig");
+    _ = @import("tests/core_share.zig");
     _ = @import("units/code_matrix.zig");
 }

@@ -16,6 +16,8 @@ const Port = port_module.Port;
 
 pub const tracks = 128;
 pub const words_per_track = 200;
+
+/// (`drum-size`)
 pub const capacity = tracks * words_per_track;
 
 /// Word positions around the drum, counting the gap for switching tracks.

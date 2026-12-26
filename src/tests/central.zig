@@ -95,6 +95,31 @@ test "plate 3: four sequences queue for the arithmetic unit [cours p.25-26]" {
     try testing.expectEqualSlices(Address, &.{ 541, 113, 5648, 107 }, order.items);
 }
 
+test "figure 2: the registers of a chain of four sequences [bosset p.352]" {
+    var rig: Rig = try .init();
+    defer rig.deinit();
+    try rig.load(".origin 50\nSIMU    200\n\nSIMU    300\n\nSIMU    400\n\n  31    100");
+    // SIMU goes to its new sequence at once, so the one at 100 starts last.
+    const origins = [_]Address{ 200, 300, 400, 100 };
+    for (origins) |origin| {
+        var buffer: [96]u8 = undefined;
+        try rig.load(try std.fmt.bufPrint(&buffer, ".origin {d}\nARIT\n\n   G0   600\n TERN   0 P\nSTOP", .{origin}));
+    }
+    try rig.run(50);
+
+    const Chain = @TypeOf(rig.after(100).chain);
+    const on_arrival = [_]Chain{ .{}, .{ .first = 301, .last = 301 }, .{ .first = 301, .last = 401 }, .{ .first = 301, .last = 101 } };
+    const on_leaving = [_]Chain{ .{ .first = 401, .last = 101 }, .{ .first = 101, .last = 101 }, .{} };
+    for (origins, on_arrival) |origin, chain| try testing.expectEqual(chain, rig.after(origin).sequences[arithmetic].chain);
+    // The first instruction of a resumed sequence shows what its call left behind.
+    for (origins[1..], on_leaving) |origin, chain| {
+        const resumed = rig.after(origin + 2);
+        try testing.expectEqual(chain, resumed.sequences[arithmetic].chain);
+        try testing.expectEqual(origin + 3, resumed.current);
+    }
+    try testing.expectEqual(null, rig.machine.program_distributor.sequences[arithmetic].next);
+}
+
 test "plate 4: three sequences share one virtual element [cours p.31]" {
     var rig: Rig = try .init();
     defer rig.deinit();

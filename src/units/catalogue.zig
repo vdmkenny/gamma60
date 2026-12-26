@@ -57,21 +57,21 @@ pub const Kind = enum {
     /// The operator's desk, pupitre [maitre software page, davous p.8].
     pupi,
 
-    /// Rank in both priority chains, 0 first. Order from navy_1958; the places of
-    /// the transcoder, the paper tape units and the desk are assumed (`priority-order`).
+    /// Rank in both priority chains, 0 first. Tapes before drums and the
+    /// desk last [bosset p.350], the rest from navy_1958 (`priority-order`).
     pub fn rank(self: Kind) Rank {
         return switch (self) {
             .lect, .pect => 0,
             .impr => 1,
             .leba => 2,
             .peba => 3,
-            .tamb => 4,
-            .deru => 5,
+            .deru => 4,
+            .tamb => 5,
             .arit => 6,
             .trad => 7,
-            .pupi => 8,
-            .logi => 9,
-            .comp => 10,
+            .logi => 8,
+            .comp => 9,
+            .pupi => 10,
         };
     }
 
@@ -245,4 +245,12 @@ test "the two elements of a tape selector are consecutive" {
     try std.testing.expectEqual(try Kind.deru.number(5), first);
     try std.testing.expectEqual(first + 1, try Kind.deru.unitNumber(3, 1));
     try std.testing.expectError(error.NoSuchElement, Kind.deru.unitNumber(11, 0));
+}
+
+test "tapes precede drums, drums the arithmetic unit, and the desk comes last [bosset p.350]" {
+    try std.testing.expect(Kind.deru.rank() < Kind.tamb.rank());
+    try std.testing.expect(Kind.tamb.rank() < Kind.arit.rank());
+    for (std.enums.values(Kind)) |kind| {
+        try std.testing.expect(kind == .pupi or kind.rank() < Kind.pupi.rank());
+    }
 }

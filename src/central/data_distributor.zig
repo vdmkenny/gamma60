@@ -41,12 +41,6 @@ pub const Request = struct {
         /// The element itself, through one of its registers.
         register: struct { index: u2, step: i8, stream: Stream },
     };
-
-    /// An element's data comes before instructions fetched for an element of the
-    /// same rank, and after those fetched for a more urgent one [cours p.6].
-    fn urgency(self: Request) u8 {
-        return @as(u8, self.rank) * 2 + @intFromBool(self.target == .program);
-    }
 };
 
 pub const Transfer = struct {
@@ -105,12 +99,12 @@ pub const DataDistributor = struct {
     }
 
     fn first(_: void, a: Waiting, b: Waiting) std.math.Order {
-        return std.math.order(a.request.urgency(), b.request.urgency())
+        return std.math.order(a.request.rank, b.request.rank)
             .differ() orelse std.math.order(a.sequence, b.sequence);
     }
 };
 
-test "one transfer at a time, most urgent first" {
+test "one transfer at a time, most urgent first, the Program Distributor last [bosset p.350]" {
     const gpa = std.testing.allocator;
     var core: CoreStore = try .init(gpa, 1);
     defer core.deinit(gpa);
@@ -121,12 +115,11 @@ test "one transfer at a time, most urgent first" {
 
     const own: Request.Target = .{ .register = .{ .index = 0, .step = 1, .stream = 0 } };
     try distributor.submit(gpa, .{ .element = 1, .rank = 2, .target = own, .operation = .read });
-    try distributor.submit(gpa, .{ .element = 1, .rank = 2, .target = .{ .program = 9 }, .operation = .read });
-    try distributor.submit(gpa, .{ .element = 10, .rank = 0, .target = .{ .program = 9 }, .operation = .read });
+    try distributor.submit(gpa, .{ .element = 10, .rank = lowest_rank, .target = .{ .program = 9 }, .operation = .read });
     try distributor.submit(gpa, .{ .element = 102, .rank = 1, .target = own, .operation = .{ .write = .ones } });
 
     const expected = [_]struct { element.Number, std.meta.Tag(Request.Target) }{
-        .{ 10, .program }, .{ 102, .register }, .{ 1, .register }, .{ 1, .program },
+        .{ 102, .register }, .{ 1, .register }, .{ 10, .program },
     };
     for (expected) |entry| {
         const transfer = (try distributor.grant(&core, &registers)).?;

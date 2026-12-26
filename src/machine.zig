@@ -413,10 +413,9 @@ pub const Machine = struct {
 
     fn nextProgramRequest(self: *const Machine) data.Request {
         const access = self.journal.pending.?;
-        const serving = self.program_distributor.serving;
         return .{
-            .element = serving,
-            .rank = rankOf(serving),
+            .element = self.program_distributor.serving,
+            .rank = data.lowest_rank,
             .target = .{ .program = access.address },
             .operation = access.operation,
         };

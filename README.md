@@ -217,9 +217,11 @@ was given, are in [docs/BIBLIOGRAPHY.md](docs/BIBLIOGRAPHY.md).
     zig build check                                check formatting and citations
     zig build docs                                 rewrite the two documents in docs/
 
-The tests include Bull's own worked examples: plates 2 to 5 of the programming course,
-followed register by register, the printed times of the logic unit and the comparator, a
-programme that reads tape without stopping between blocks, and a punched card.
+The tests include Bull's own worked examples: plates 2 to 5 of the programming course and
+the four waiting sequences in a designer's paper of 1959, followed register by register;
+the printed times of the logic unit and the comparator; a programme that reads tape
+without stopping between blocks; and a punched card. The share of the core store that
+the printer, card reader, tapes and drum take is compared with that paper's table.
 
 ### Layout
 

@@ -17,6 +17,9 @@ pub const Source = enum {
     dreyfus_wjcc,
     navy_1958,
     adp_1957,
+    bosset,
+    poyen,
+    datamation_1958,
     patent_1957_transfers,
     patent_1957_lengths,
     patent_1957_chains,
@@ -48,7 +51,7 @@ pub const Lead = struct {
     authors: []const u8,
     year: []const u8,
     published: []const u8,
-    /// Where a copy is, or where it is mentioned.
+    /// Where a copy is or may be found, and where the work is mentioned.
     location: []const u8,
 };
 

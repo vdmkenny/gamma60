@@ -315,7 +315,8 @@ pub const ProgramDistributor = struct {
         return .proceed;
     }
 
-    /// Relative address first, then substitution [cours p.45, manual_1961 p.30].
+    /// Relative address first, then substitution [cours p.45,
+    /// manual_1961 p.30, bosset p.351].
     fn resolve(self: *ProgramDistributor, core: *Journal, origin: Address, operand: instruction_word.Operand) journal.Error!Address {
         if (operand.relative) self.calculated = true;
         const address = operand.located(origin);

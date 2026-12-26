@@ -8,9 +8,9 @@ Generated from `src/evidence/register.zon` by `zig build docs`.
 
 **Emulator:** 10 microseconds.
 
-The course, the preliminary description and Dreyfus (1958) print 11. The 1961 manual, Davous and Bataille print 10, and Davous derives it from a 100 kHz clock. The 1960-61 sources describe the machine as delivered.
+The course, the preliminary description and Dreyfus (1958) print 11. The 1961 manual, Davous and Bataille print 10, and Davous derives it from a 100 kHz clock. The 1960-61 sources describe the machine as delivered. Bosset printed 10 already for the conference of June 1959; Datamation has 11 a year earlier.
 
-Sources: `manual_1961` p.23; `davous` p.17; `cours` p.5; `preliminary` p.10; `dreyfus_ejcc` p.4; `bataille` p.5
+Sources: `bosset` p.349, p.353; `datamation_1958` p.34-39; `manual_1961` p.23; `davous` p.17; `cours` p.5; `preliminary` p.10; `dreyfus_ejcc` p.4; `bataille` p.5
 
 ### `check-digit`: how the three check bits are formed
 
@@ -24,17 +24,17 @@ Sources: `manual_1961` p.26; `davous` p.3; `cours` p.11; `preliminary` p.19; `na
 
 **Emulator:** 200 microseconds to add, 350 to multiply, 550 to divide, 150 to compare, as fixed averages from request to request. Operations with no printed time take as long as an addition.
 
-The course prints 100, 300 and 600. The 1961 manual is later, is the only one to time a comparison, and goes with the 10 microsecond cycle. Bull says real times vary with the operands, but no source gives the formula.
+The course prints 100, 300 and 600. The 1961 manual is later, times a comparison as well, and goes with the 10 microsecond cycle. Bull says real times vary with the operands, but no source gives the formula. Bosset's table of 1959 has this unit take 0.5 to 0.9 of the core store on average. An operation moves at most six words in single precision, which is 0.6 at the course's 100 microseconds and 0.3 at 200, so the table goes with the faster design. Datamation (1958) prints 50 to subtract or compare, 100 in floating point, and 300 to multiply.
 
-Sources: `manual_1961` p.36; `cours` p.66-67
+Sources: `bosset` p.350; `datamation_1958` p.34-39; `manual_1961` p.36; `cours` p.66-67
 
 ### `priority-order`: order of the priority circuits
 
-**Emulator:** Card reader and reader-punch, printer, paper tape, drum, tape selector, arithmetic, transcoder, logic, comparator. The same order serves data and instruction requests, and ties go to the lower number.
+**Emulator:** Card reader and reader-punch, printer, paper tape, tape selector, drum, arithmetic, transcoder, logic, comparator, desk. The same order serves data and instruction requests, and ties go to the lower number. The Program Distributor's own transfers come after the data of every element.
 
-The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Bull's patent of 1957 gives the reason for such an order: fast electronic units rank low because they would fill the channels, and tapes may rank high because a missed word is hard to recover. It ranks the Program Distributor below every element, but the course puts an element's instructions ahead of the data of less urgent ones, and it is followed. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.
+Bosset, a designer of the machine, states the rules in 1959: the order is broadly the inverse of speed; tapes nevertheless precede drums, because losing a turn costs less than reading backwards; the units that load the channels most stand near the end; keyboards and typewriters follow, and the central coordinator is last, as a regulator. Bull's patent of 1957 agrees on tapes and on the coordinator. The 1958 newsletter prints the only full order, without the transcoder, paper tape and the desk. It is followed for the rest, but it puts drums before tapes and is second-hand. The course and the 1961 manual confirm that the drum precedes arithmetic. The course also puts instructions for a card reader ahead of the comparator's data; its 11 us cycle dates it before Bosset, so it gives way. Maitre (1997) lists classes in the opposite order as decreasing priority, and says that the desk could interrupt with priority; a recollection does not outweigh period sources. The places of the transcoder and paper tape, the shared order and the tie rule are assumptions.
 
-Sources: `navy_1958` Gamma 60 article; `cours` p.4-6; `manual_1961` p.24; `davous` p.3-4, p.8; `maitre` software page; `patent_1957_transfers` description of figure 1
+Sources: `bosset` p.350; `navy_1958` Gamma 60 article; `cours` p.4-6; `manual_1961` p.24; `maitre` software page; `patent_1957_transfers` description of figure 1
 
 ### `comparison-start`: time a comparison takes before its first word
 
@@ -52,13 +52,21 @@ The course, the 1961 manual and Dreyfus give 20 ms. Davous gives 2,975 turns a m
 
 Sources: `cours` p.152-153; `manual_1961` p.24; `dreyfus_ejcc` p.4; `davous` p.21
 
+### `drum-size`: capacity of the drum
+
+**Emulator:** 128 tracks of 200 words, 25,600 in all. A long transfer moves a word every 100 microseconds.
+
+The course, the 1961 manual and Davous agree. Datamation (1958) prints 196,608 figures, which are 32,768 words, and a turn of 22 ms. Bosset's table of 1959 gives the drum 0.125 of the core store, a word every 80 microseconds, which fits 256 words in a turn of about 20 ms. Both seem to describe an earlier design with 256 words a track.
+
+Sources: `cours` p.152-154; `manual_1961` p.12; `davous` p.21; `bosset` p.350; `datamation_1958` p.34-39
+
 ### `join-count`: where code B writes the number of extra calls of a join
 
 **Emulator:** In C.C. of the cut. A number in X of the following blank word is also accepted and moved into the cut.
 
-The course uses the blank word and keeps C.C. for the A and B kinds of cut. The later tables and the 1961 manual use C.C. The two notations cannot be confused, and both give the same code A.
+The course uses the blank word and keeps C.C. for the A and B kinds of cut. The later tables and the 1961 manual use C.C. The two notations cannot be confused, and both give the same code A. Bosset has the number in the cut too, and says that an incomplete cut is put back in place, as if the count of arrivals were kept there. The course prints positions 18 and 19 of the blank word for that count, and it is kept there.
 
-Sources: `instructions_fr` p.1; `manual_1961` p.31; `cours` p.52
+Sources: `bosset` p.352; `instructions_fr` p.1; `manual_1961` p.31; `cours` p.52
 
 ### `release-name`: code B name of the release of a virtual element
 
@@ -72,17 +80,17 @@ Sources: `instructions_fr` p.1; `manual_1961` p.30; `cours` p.51
 
 **Emulator:** In the central unit, so that using them costs no core cycle. Addresses 0 to 127 are ordinary core.
 
-The course calls them registers of each element. Davous says they sit in core at special addresses, and Dreyfus and Bataille say addresses 0 to 127 are reserved without saying for what. Bull's patent of 1957 draws two memories apart from core, with their own selection circuits, and counts them as part of the Program Distributor. Davous is later and carries more weight on circuits, but no source gives the layout: 128 words cannot hold two registers for each of 128 elements at one address per word. If the layout is found, chain operations will take a few cycles more and will change those addresses.
+The course calls them registers of each element. Davous says they sit in core at special addresses, Bosset that they are the first addresses of core, set apart, and Dreyfus and Bataille say addresses 0 to 127 are reserved without saying for what. Bull's patent of 1957 draws two memories apart from core, with their own selection circuits, and counts them as part of the Program Distributor. Davous and Bosset carry more weight on circuits, but no source gives the layout: 128 words cannot hold two registers for each of 128 elements at one address per word. If the layout is found, chain operations will take a few cycles more and will change those addresses. Bosset adds that the vital data of the chains can be reached by the central circuits only. That holds here for the registers, but a programme can use addresses 0 to 127.
 
-Sources: `cours` p.25-26; `davous` p.7; `dreyfus_ejcc` p.4; `bataille` p.5; `patent_1957_chains` description, memories 63 and 66
+Sources: `cours` p.25-26; `davous` p.7; `bosset` p.352-353; `dreyfus_ejcc` p.4; `bataille` p.5; `patent_1957_chains` description, memories 63 and 66
 
 ### `tape-density`: time for a word on tape
 
 **Emulator:** 190 microseconds.
 
-The course prints 266, for a drive at 15 kHz. The 1961 manual and Davous print 190, for 21 kHz, and describe the machine as delivered. With a gap of 2 cm at 1.9 m/s it gives the manual's average of about 230 for blocks of 250 words.
+The course prints 266, for a drive at 15 kHz. The 1961 manual and Davous print 190, for 21 kHz, and describe the machine as delivered. With a gap of 2 cm at 1.9 m/s it gives the manual's average of about 230 for blocks of 250 words. Bosset's table gives a drive 0.0435 of the core store, which is the same 230.
 
-Sources: `manual_1961` p.13; `davous` p.23; `cours` p.137-139
+Sources: `bosset` p.350; `manual_1961` p.13; `davous` p.23; `cours` p.137-139
 
 ### `tape-start-time`: time for a tape to start or stop
 
@@ -108,6 +116,14 @@ The course prints 46 for minus and 47 for plus. The full table of the 1961 manua
 
 Sources: `manual_1961` p.16; `cours` p.84, p.104
 
+### `paper-tape-speed`: speed of the paper tape, and its starts and stops
+
+**Emulator:** The reader passes 300 rows a second and the punch 25, with nothing added at the start or the end of an order.
+
+The speeds are those of the 1961 manual. The other sources print other readers: 200 characters a second (Computers and Automation), 300 or 800 (Revue Bull) and 600 (Datamation, before delivery). All that give the punch say 25. Nothing is printed on starts and stops.
+
+Sources: `computers_automation_1960` p.24-25; `revue_bull_1962` paper tape; `datamation_1958` p.34-39; `manual_1961` p.43, p.45
+
 ### `case-codes`: capitals and small letters on the way through the transcoder
 
 **Emulator:** Position 7 of an entry is the category of a character. When it changes, the transcoder adds a code: internal 29 for capitals and figures or 30 for small letters, or, towards tape, the character that the matrix has at 29 or 30. The internal case returns to capitals at the end of a word, that of the tape stays. These codes do not count in the length of a word.
@@ -122,25 +138,25 @@ Sources: `cours` p.88, p.91, p.95-96; `patent_1959_transcoder` p.4
 
 **Emulator:** Position 24, the leftmost.
 
-The course says the first bit of the first image word. Bits are numbered from the right, but position 1 belongs to the address kept in the same word, and plate 4 draws the mark at the left end.
+The course says the first bit of the first image word. Bits are numbered from the right, but position 1 belongs to the address kept in the same word, and plate 4 draws the mark at the left end. Bosset confirms that the mark is in the first of the two words, and that the programmer chooses where they are.
 
-Sources: `cours` p.27, plate 4
+Sources: `bosset` p.353; `cours` p.27, plate 4
 
 ### `interpretation-time`: time the Program Distributor takes over an instruction
 
 **Emulator:** One cycle to select a request, three to read, one to decode, and one more to send a directive. Other instructions skip the first and last. A relative address takes one cycle more. Leaving a sequence costs only its core transfers.
 
-The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and its German version says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. The split of the other cycles is a guess, and so is every figure for instructions other than directives.
+The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and its German version says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. Bosset says that a complete instruction usually occupies the central circuits for one or two cycles and at most for some tens of microseconds, which is less than here; the course is followed because it counts cycle by cycle. The split of the other cycles is a guess, and so is every figure for instructions other than directives.
 
-Sources: `cours` p.76, p.120; `patent_1959` p.12, and the description in DE 1192857
+Sources: `cours` p.76, p.120; `patent_1959` p.12, and the description in DE 1192857; `bosset` p.353
 
 ### `held-registers`: how a current-address register keeps its value
 
 **Emulator:** It progresses with each word and is put back by the last transfer.
 
-The course says registers without progression do progress and are then brought back. Davous says the element tells the distributor the step and mentions only +1 and -1, which would not bring back a register in one step after four words.
+The course says registers without progression do progress and are then brought back. Davous says the element tells the distributor the step and mentions only +1 and -1, which would not bring back a register in one step after four words. Bosset says that the element states with each transfer how the address is to move, and names no limit.
 
-Sources: `cours` p.66; `davous` p.5
+Sources: `bosset` p.350-351; `cours` p.66; `davous` p.5
 
 ### `late-words`: words requested ahead when a comparison stops
 
@@ -226,9 +242,9 @@ Sources: `cours` p.145, p.148
 
 **Emulator:** 5 microseconds and the transfers with core, which gives 17 on average for text.
 
-The 1961 manual says that the exact calculation is highly complex and gives 15 to 20 as a fair approximation. The split between the character and the transfers is ours.
+The 1961 manual says that the exact calculation is highly complex and gives 15 to 20 as a fair approximation. The split between the character and the transfers is ours. Bosset's table of 1959 has the transcoder take 0.4 to 0.9 of the core store; text at the manual's speed takes 0.3. The manual is later and is followed, as for the arithmetic unit.
 
-Sources: `manual_1961` p.39
+Sources: `bosset` p.350; `manual_1961` p.39
 
 ### `card-marks`: positions of a card column in the qualitative word
 
@@ -354,9 +370,9 @@ Sources: `cours` p.130-134; `manual_1961` p.46-47
 
 **Emulator:** A sequence starts at the address on the keys, for no element, once the Program Distributor has finished the sequence it is in and before it answers any element. Other programmes go on. It cannot break into a loop that never leaves the Program Distributor, and after an incident CLEAR must come first.
 
-Dreyfus describes a special cut at the console: set a new first address, press the button, and a new programme starts, also when the machine already runs; the other one may stop. Maitre names the button, says that it first launched the machine and later the supervisor, and that only the desk could interrupt with priority. Neither says at which point it takes effect.
+Dreyfus describes a special cut at the console: set a new first address, press the button, and a new programme starts, also when the machine already runs; the other one may stop. Maitre names the button, says that it first launched the machine and later the supervisor, and that only the desk could interrupt with priority. Neither says at which point it takes effect. Bosset says that any element can dictate instructions to the central circuits and start a programme of its own, a question at the keyboard for one, and that the priority circuits see to it in time. Keyboards are last in Bosset's order of transfers, but an intervention is no transfer, and Maitre's account is followed.
 
-Sources: `dreyfus_wjcc` discussion after the paper; `maitre` software page
+Sources: `bosset` p.350, p.353; `dreyfus_wjcc` discussion after the paper; `maitre` software page
 
 ### `power-sequence`: steps of switching the machine on and off
 
@@ -396,9 +412,9 @@ Sources: `cours` p.51, p.126, plate 2
 
 **Emulator:** The run stops with an error for a wrong check digit, an address outside core, an undefined code, a cut on an absent element, a directive with no element to receive it, or an element called while it is working.
 
-Davous says an error causes either an automatic retry or a stop with the cause shown on lamps, without saying which faults do which. The left panel of the desk showed the state of every checker in the central unit. The last case needs a misplaced cut of kind B, which the course says must follow a cut of kind A.
+Davous says an error causes either an automatic retry or a stop with the cause shown on lamps, without saying which faults do which. The left panel of the desk showed the state of every checker in the central unit. The last case needs a misplaced cut of kind B, which the course says must follow a cut of kind A. Bosset says that a fault calls an incident programme by itself, which looks into it and tries to repair it, or stops the machine in order: the damaged sequence is held, the others stop when they come to depend on it, and programmes that do not depend on it go on. Datamation also has a stop or a programme that repeats the computation. No source prints where such a programme starts or how it learns what went wrong, so it is left out.
 
-Sources: `davous` p.3, p.35; `cours` p.39
+Sources: `bosset` p.353; `datamation_1958` p.34-39; `davous` p.3, p.35; `cours` p.39
 
 ### `undefined-codes`: branches 25 to 30 and other unused codes
 
@@ -485,14 +501,6 @@ Sources: `cours` p.101
 The 1961 manual says that the reader stops at the end of the tape, and before the next character after a bad one, which is not sent. It does not say what the programme learns of it. Marks 23 and 20 are those of the end of a magnetic tape.
 
 Sources: `manual_1961` p.43-45; `cours` p.150-151
-
-### `paper-tape-speed`: starting and stopping the paper tape
-
-**Emulator:** The reader passes 300 rows a second and the punch 25, with nothing added at the start or the end of an order.
-
-The manual prints the two speeds only.
-
-Sources: `manual_1961` p.43, p.45
 
 ### `paper-tape-backwards`: reading paper tape backwards
 

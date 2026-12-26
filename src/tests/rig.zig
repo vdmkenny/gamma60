@@ -23,12 +23,14 @@ pub const Rig = struct {
     machine: Machine,
     steps: std.ArrayList(Step) = .empty,
     finishes: std.ArrayList(Finish) = .empty,
+    /// Words that each element has exchanged with core so far.
+    words_moved: [element.max_elements]u64 = @splat(0),
 
     /// Two words whose changes are recorded after each instruction.
     image: ?struct { address: Address, states: *std.ArrayList([2]Catena) } = null,
 
     const Step = struct { address: Address, after: ProgramDistributor };
-    const Finish = struct { time: timing.Time, number: element.Number, qualitative: Catena };
+    const Finish = struct { time: timing.Time, number: element.Number, qualitative: Catena, words_moved: u64 };
 
     pub fn init() !Rig {
         return .{ .machine = try .init(testing.allocator, .{}) };
@@ -86,8 +88,12 @@ pub const Rig = struct {
                 .time = machine.now,
                 .number = done.number,
                 .qualitative = done.qualitative,
+                .words_moved = self.words_moved[done.number],
             }),
-            .started, .transfer => {},
+            .transfer => |transfer| if (transfer.request.target == .register) {
+                self.words_moved[transfer.request.element] += 1;
+            },
+            .started => {},
         }
     }
 
@@ -100,6 +106,13 @@ pub const Rig = struct {
     pub fn after(self: *const Rig, address: Address) *const ProgramDistributor {
         for (self.steps.items) |*step| if (step.address == address) return &step.after;
         @panic("this instruction was never carried out");
+    }
+
+    /// Words that an element moved from one of its finishes to another, for each core
+    /// cycle that passed.
+    pub fn coreShare(self: *const Rig, first: usize, last: usize) f64 {
+        const words = self.finishes.items[last].words_moved - self.finishes.items[first].words_moved;
+        return @as(f64, @floatFromInt(words)) / @as(f64, @floatFromInt(self.cyclesBetween(first, last)));
     }
 
     pub fn cyclesBetween(self: *const Rig, first: usize, last: usize) u64 {

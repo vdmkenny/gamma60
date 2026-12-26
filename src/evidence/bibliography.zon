@@ -4,7 +4,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "undated",
         .published = "Programming course, 166 scanned pages with six plates",
-        .location = "NAM-IP Computer Museum, github.com/NAMIP-Computer-Museum/gamma60, archives/docs/Bull-cours-programmation-gamma60.pdf",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Bull-cours-programmation-gamma60.pdf; also in https://archive.org/details/bull-gamma-60",
         .weight = "Primary, and the most detailed source on behaviour. Its 11 us cycle and check digit by 7 match the 1957-58 papers, so its hardware figures give way to later sources. Printed page = scan page - 4. The scan's text layer misreads digits, so figures were read from the page images.",
     },
     .instructions_fr = .{
@@ -12,7 +12,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "undated",
         .published = "Code B summary tables, 5 pages, image only",
-        .location = "NAM-IP Computer Museum, archives/docs/Bull-Gamma60-instructions-FR-NOOCR.pdf",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Bull-Gamma60-instructions-FR-NOOCR.pdf; also in https://archive.org/details/bull-gamma-60",
         .weight = "Primary. Read as later than the course, because its join count and the name LIBE agree with the 1961 manual. Followed for code B notation.",
     },
     .manual_1961 = .{
@@ -20,7 +20,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "1961",
         .published = "Manual, 68 scanned pages; Archives nationales du monde du travail, Roubaix, 2012 007 Bull, informatique / 3198",
-        .location = "NAM-IP Computer Museum, archives/docs/Bull-1961-Gamma60-Data-Processing-System.pdf",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Bull-1961-Gamma60-Data-Processing-System.pdf; also in https://archive.org/details/bull-gamma-60",
         .weight = "Primary, dated, and from after the machine entered service. First choice for hardware figures. Printed page = scan page - 3.",
     },
     .davous = .{
@@ -28,7 +28,7 @@
         .authors = "P. Davous, Bataille and Harrand, engineers at Compagnie des Machines Bull",
         .year = "December 1960",
         .published = "L'Onde Électrique, vol. 40, no. 405, pp. 889-919",
-        .location = "http://www.feb-patrimoine.com/projet/gamma60/gamma60_bataille2.pdf; pages cited are those of this 37-page retyped copy",
+        .location = "http://www.feb-patrimoine.com/projet/gamma60/gamma60_bataille2.pdf; pages cited are those of this 37-page retyped copy. Also at the NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Davous-OndeElectrique-1960-Gamma60.pdf",
         .weight = "Primary, by the machine's own engineers. First choice for circuits and clocks. Agrees with the 1961 manual where they overlap.",
     },
     .preliminary = .{
@@ -36,7 +36,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "1957-1964 on the archive's label",
         .published = "Brochure, 20 scanned pages",
-        .location = "NAM-IP Computer Museum, archives/docs/Bull-Gamma60-Preliminary-Description.pdf; pages cited are scan pages",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Bull-Gamma60-Preliminary-Description.pdf; also in https://archive.org/details/bull-gamma-60; pages cited are scan pages",
         .weight = "Primary, but describes the design before delivery. Gives way to the 1960-61 sources.",
     },
     .dreyfus_ejcc = .{
@@ -44,7 +44,7 @@
         .authors = "Philippe Dreyfus",
         .year = "conference of December 1958, printed 1959",
         .published = "Proceedings of the Eastern Joint Computer Conference, pp. 174-181",
-        .location = "NAM-IP Computer Museum, archives/docs/Dreyfus-EJCC-1958-Programming-Design-Features.pdf; pages cited are scan pages",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Dreyfus-EJCC-1958-Programming-Design-Features.pdf; also in https://archive.org/details/bull-gamma-60; pages cited are scan pages",
         .weight = "Primary, before delivery. The only early statement of the reserved addresses 0 to 127.",
     },
     .dreyfus_wjcc = .{
@@ -52,7 +52,7 @@
         .authors = "Philippe Dreyfus",
         .year = "1958",
         .published = "Proceedings of the Western Joint Computer Conference, Los Angeles, from p. 130",
-        .location = "NAM-IP Computer Museum, archives/docs/Dreyfus-WJCC-1958-System-Design.pdf; pages cited are scan pages",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Dreyfus-WJCC-1958-System-Design.pdf; also in https://archive.org/details/bull-gamma-60; pages cited are scan pages",
         .weight = "Primary, before delivery. Background only.",
     },
     .navy_1958 = .{
@@ -61,7 +61,7 @@
         .year = "1958",
         .published = "Digital Computer Newsletter",
         .location = "http://www.columbia.edu/cu/computinghistory/navynewsletter1958.pdf",
-        .weight = "Contemporary, second-hand. The only source that prints a full order of priority; consistent with the course and the 1961 manual. Not in the museum's list of sources.",
+        .weight = "Contemporary, second-hand. The only source that prints a full order of priority. Gives way to Bosset, who puts tapes before drums. Not in the museum's list of sources.",
     },
     .adp_1957 = .{
         .title = "ADP Equipment Reports, 4E 151.1, Gamma 60, advance report",
@@ -71,12 +71,36 @@
         .location = "https://archive.org/details/adp_equipment_reports_nov57. Not in the museum's list of sources",
         .weight = "Contemporary, second-hand and incomplete by its own account. Its 11 us access agrees with the course. Its 400 machines installed cannot be right. It has nothing on the desk. Not used as evidence.",
     },
+    .bosset = .{
+        .title = "Sur certains aspects de la conception logique du Gamma 60",
+        .authors = "J. Bosset, Compagnie des Machines Bull",
+        .year = "conference of June 1959, printed 1960",
+        .published = "Information Processing, proceedings of the International Conference on Information Processing, UNESCO, Paris; Oldenbourg, Munich; Butterworths, London, pp. 348-353",
+        .location = "https://archive.org/details/informationproce0000vari/page/348, one-hour loan with a free account. Not in the museum's list of sources",
+        .weight = "Primary, by one of the machine's logic designers. First choice for the order of priority. Its 10 us cycle is that of the delivered machine, but its table of loads on the core store goes with the drum and the arithmetic times of an earlier design. Its figure 2 follows the recall chain of four sequences step by step.",
+    },
+    .poyen = .{
+        .title = "Autoprogrammation pour Gamma 60",
+        .authors = "J. Poyen",
+        .year = "conference of June 1959, printed 1960",
+        .published = "Information Processing, the same volume, p. 154, a summary of half a page",
+        .location = "https://archive.org/details/informationproce0000vari/page/154, one-hour loan with a free account. Not in the museum's list of sources",
+        .weight = "By the author of AP3, the machine's scientific language. Programmes are sentences built on key words; operands are real numbers in single or double precision, complex numbers, matrices, vectors and indices; subroutines in machine code can be called, and a wrong sentence can be replaced alone. Prints no program and no grammar. The longer paper by Poyen and Vauquois from p. 132 of the volume is about a language for any machine and does not name the Gamma 60. Not used as evidence.",
+    },
+    .datamation_1958 = .{
+        .title = "France's Gamma 60, a Step Forward in Data Processing?",
+        .authors = "Datamation, unsigned",
+        .year = "May-June 1958",
+        .published = "Datamation, vol. 4, no. 3, from p. 34",
+        .location = "https://archive.org/details/sim_datamation_may-june-1958_4_3. Not in the museum's list of sources",
+        .weight = "Contemporary, before delivery: a report of a talk by Dreyfus and a translated description. Its 11 us access agrees with the course. Later sources take precedence; used only to show what the design was before delivery.",
+    },
     .patent_1957_transfers = .{
         .title = "Improvements in or relating to arrangements for transferring information in electronic computing machines, GB 883655",
         .authors = "Compagnie des Machines Bull",
         .year = "priority 31 July 1957, published 1961",
         .published = "British patent specification; French original FR 1180399 with addition FR 72485, German version DE 1152837",
-        .location = "Page images at the German patent office, https://depatisnet.dpma.de, document GB000000883655A. Not in the museum's list of sources",
+        .location = "Page images at the German patent office, https://depatisnet.dpma.de/DepatisNet/depatisnet?action=bibdat&docid=GB000000883655A. Not in the museum's list of sources",
         .weight = "Primary, on the design of the Data Distributor and how the priority of an element is chosen. Describes an example, not the delivered machine, and does not name the Gamma 60.",
     },
     .patent_1957_lengths = .{
@@ -84,7 +108,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "priority 31 July 1957, published 1961",
         .published = "German patent specification; French original FR 1180400",
-        .location = "Page images at the German patent office, https://depatisnet.dpma.de, document DE000001119563A. Not in the museum's list of sources",
+        .location = "Page images at the German patent office, https://depatisnet.dpma.de/DepatisNet/depatisnet?action=bibdat&docid=DE000001119563A. Not in the museum's list of sources",
         .weight = "Primary, on addresses and lengths that step with each word. Same reservations as GB 883655. Read in machine translation.",
     },
     .patent_1957_chains = .{
@@ -92,7 +116,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "priority 8 October 1957, published 1962",
         .published = "British patent specification; French original FR 1184076, German version DE 1124272",
-        .location = "Page images at the German patent office, https://depatisnet.dpma.de, document GB000000891935A. Not in the museum's list of sources",
+        .location = "Page images at the German patent office, https://depatisnet.dpma.de/DepatisNet/depatisnet?action=bibdat&docid=GB000000891935A. Not in the museum's list of sources",
         .weight = "Primary, and the fullest account of the recall chains: registers A, B and C, and the worked case of four sequences waiting for one element. Same reservations as GB 883655.",
     },
     .patent_1959 = .{
@@ -100,7 +124,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "priority 24 June 1959, published 1963",
         .published = "British patent specification, 14 pages and 12 sheets of drawings; French original FR 1232587, German version DE 1192857",
-        .location = "Page images at the German patent office, https://depatisnet.dpma.de, document GB000000932291A; German text at https://patents.google.com/patent/DE1192857B/en. Not in the museum's list of sources",
+        .location = "Page images at the German patent office, https://depatisnet.dpma.de/DepatisNet/depatisnet?action=bibdat&docid=GB000000932291A; German text at https://patents.google.com/patent/DE1192857B/en. Not in the museum's list of sources",
         .weight = "Primary, on the central unit clock pulse by clock pulse. Its 10 us cycle, 24-bit catena, 32,768 addresses and 128 address lines are those of the delivered machine, which it does not name. Only the German version covers relative addresses and substitution.",
     },
     .patent_1959_transcoder = .{
@@ -108,7 +132,7 @@
         .authors = "Compagnie des Machines Bull",
         .year = "priority 3 August 1959, published 1963",
         .published = "British patent specification, 9 pages and 5 sheets of drawings",
-        .location = "Page images at the German patent office, https://depatisnet.dpma.de, document GB000000932292A. Not in the museum's list of sources",
+        .location = "Page images at the German patent office, https://depatisnet.dpma.de/DepatisNet/depatisnet?action=bibdat&docid=GB000000932292A. Not in the museum's list of sources",
         .weight = "Primary, on the transcoder, for the machine of GB 932291. Names the clichés MA, MN, NA, NS, BN, TU, TL, SU, SL, EU, EL and RP as the course does. Prints no code table.",
     },
     .computers_automation_1960 = .{
@@ -132,7 +156,7 @@
         .authors = "Unknown photographers",
         .year = "undated",
         .published = "Gamma60-console.jpg, headed \"Le pupitre et ses détails\", and G60-CUST-RTT-pupitre.jpeg, the machine of the Belgian telephone company RTT",
-        .location = "NAM-IP Computer Museum, archives/images",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/images/Gamma60-console.jpg and https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/images/G60-CUST-RTT-pupitre.jpeg",
         .weight = "Direct evidence of the layout. Too small to read any label.",
     },
     .bataille = .{
@@ -140,7 +164,7 @@
         .authors = "M. Bataille",
         .year = "1971",
         .published = "Honeywell Computer Journal, vol. 5, no. 3, pp. 99-105",
-        .location = "NAM-IP Computer Museum, archives/docs/Bataille-HCJournal-1971-Gamma60-Ahead-of-its-time.pdf; pages cited are scan pages",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Bataille-HCJournal-1971-Gamma60-Ahead-of-its-time.pdf; also in https://archive.org/details/bull-gamma-60; pages cited are scan pages",
         .weight = "By one of the machine's engineers, ten years later. Supports the reserved addresses and the 10 us cycle.",
     },
     .maitre = .{
@@ -148,7 +172,7 @@
         .authors = "André Maitre",
         .year = "1995-1997",
         .published = "Fédération des Équipes Bull",
-        .location = "http://www.feb-patrimoine.com/projet/gamma60/histoire_du_gamma_60_logiciel_maitre.htm and histoire_du_gamma_60.htm",
+        .location = "http://www.feb-patrimoine.com/projet/gamma60/histoire_du_gamma_60_logiciel_maitre.htm and http://www.feb-patrimoine.com/projet/gamma60/histoire_du_gamma_60.htm",
         .weight = "Recollection by a Gamma 60 programmer, 35 years later. Used for software, for the parts of the desk, and to support, never to overrule, a period document.",
     },
     .tumlin = .{
@@ -156,7 +180,7 @@
         .authors = "T. J. Tumlin and Mark Smotherman",
         .year = "1993",
         .published = "Colloque sur l'histoire de l'informatique en France",
-        .location = "NAM-IP Computer Museum, archives/docs/Tumlin-Histoire-Info-1993-Eval-Design-Gamma60.pdf",
+        .location = "NAM-IP Computer Museum, https://github.com/NAMIP-Computer-Museum/gamma60/blob/main/archives/docs/Tumlin-Histoire-Info-1993-Eval-Design-Gamma60.pdf; also in https://archive.org/details/bull-gamma-60",
         .weight = "Secondary study built on the papers above. Used to find sources, not as evidence.",
     },
     .simh_magtape = .{
