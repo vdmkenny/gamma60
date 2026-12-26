@@ -24,6 +24,20 @@ the printer with the transcoder.
 `examples/sort.g60` prints ten towns, puts them in alphabetical order with the
 comparator, and prints them again.
 
+### Units at work together
+
+    gamma60 run --tape 5=stock.tap examples/stock_master.g60
+    gamma60 run --tape 5=stock.tap --tape 6=new.tap --cards examples/stock_moves.crd examples/stock_update.g60
+
+The first records a master file of ten items of stock on tape. The second brings it up to
+date from cards, writes the new file on another tape and prints a report. It is four kinds
+of sequence that run at once. While one computes an item, another writes the item before
+it and reads the one after, a third reads and checks cards, and a fourth prints. They hand
+each other buffers and wait for each other at virtual elements, with `PROT` and `LIBE`.
+
+The units work for 7.8 seconds in all, and the machine is done in 4.2. On the desk, UNITS
+shows how they overlap.
+
 ## The desk
 
     zig build -Ddesk

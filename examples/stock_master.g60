@@ -1,0 +1,96 @@
+* Records a master file of stock on drive 5, for stock_update.g60 to work on.
+* Run with --tape 5=stock.tap
+* A block of 16 words holds one item: its code, its name in 12 characters, the quantity,
+* the price and the smallest quantity to keep, then 6 words to spare. The first block is
+* the label, and a mark block ends the file. Codes go up, letters before figures.
+.origin 1000
+DERU      1                                          0
+                                                     1
+ ECR      5   prepare to record                      2
+  TA     28R  the lengths before and after a block   3
+  RA   2000                                          4
+  RA   2017                                          5
+COMP                                                 6
+                                                     7
+   G0    31R                                         8
+   G1  2001   each item goes between two lengths     9
+ TRR1    10                                         10
+DERU      1                                         11
+                                                    12
+   G0  2000                                         13
+ TRA                                                14
+  23     26R                                        15
+  24     26R                                        16
+COMP                                                17
+                                                    18
+  DI     29R  any more?                             19
+  15      9R                                        20
+DERU      1                                         21
+                                                    22
+ ECM          the end of the file                   23
+ REM      5   rewind, and the green lamp            24
+STOP                                                25
+ MAI      5   incident: the red lamp                26
+STOP                                                27
+.word 20
+.word 12
+.word 12
+* The label.
+.word 0
+.text FICHIER 1960
+.number 0 0
+.word 0
+.word 0
+.word 0
+.word 0
+* The items.
+.text A040
+.text COURROIE A40
+.number 3 0
+.number 8250 2
+.number 5 0
+.text B032
+.text ROULEMENT 32
+.number 12 0
+.number 14995 2
+.number 10 0
+.text B045
+.text ROULEMENT 45
+.number 8 0
+.number 21200 2
+.number 4 0
+.text E010
+.text ECROU M6 ZIN
+.number 1200 0
+.number 12 2
+.number 500 0
+.text E012
+.text ECROU M8 ZIN
+.number 950 0
+.number 18 2
+.number 500 0
+.text J120
+.text JOINT 120 MM
+.number 64 0
+.number 340 2
+.number 20 0
+.text M003
+.text MOTEUR 3 KW
+.number 2 0
+.number 415000 2
+.number 1 0
+.text P008
+.text POULIE 80 MM
+.number 15 0
+.number 3725 2
+.number 6 0
+.text V620
+.text VIS M6 X 20
+.number 400 0
+.number 35 2
+.number 250 0
+.text V825
+.text VIS M8 X 25
+.number 310 0
+.number 48 2
+.number 250 0

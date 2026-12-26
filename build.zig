@@ -169,6 +169,56 @@ pub fn build(b: *std.Build) void {
     );
     test_step.dependOn(&cards_listed.step);
 
+    const recorded = b.addRunArtifact(emulator);
+    recorded.addArgs(&.{ "run", "--tape" });
+    const old_stock = recorded.addPrefixedOutputFileArg("5=", "stock.tap");
+    recorded.addFileArg(b.path("examples/stock_master.g60"));
+    const updated = b.addRunArtifact(emulator);
+    updated.addArgs(&.{ "run", "--protect", "5", "--tape" });
+    updated.addPrefixedFileArg("5=", old_stock);
+    updated.addArg("--tape");
+    const new_stock = updated.addPrefixedOutputFileArg("6=", "new.tap");
+    updated.addArg("--cards");
+    updated.addFileArg(b.path("examples/stock_moves.crd"));
+    updated.addFileArg(b.path("examples/stock_update.g60"));
+    updated.expectStdOutEqual(
+        \\At rest at 4168970 us
+        \\
+        \\CODE  DESIGNATION   ANCIEN ENTREES SORTIES  NOUVEAU        VALEUR
+        \\
+        \\A040  COURROIE A40       3      10       4  +     9  +    *742,50
+        \\B032  ROULEMENT 32      12               5  +     7  +   *1049,65   A COMMANDER
+        \\C001  INCONNU                   20
+        \\E010  ECROU M6 ZIN    1200             800  +   400  +     *48,00   A COMMANDER
+        \\E012  ECROU M8 ZIN     950     500          +  1450  +    *261,00
+        \\J120  JOINT 120 MM      64      40      21  +    83  +    *282,20
+        \\M003  MOTEUR 3 KW        2               1  +     1  +   *4150,00
+        \\P008  POULIE 80 MM      15               3  +    12  +    *447,00
+        \\V620  VIS M6 X 20      400             175  +   225  +     *78,75   A COMMANDER
+        \\V825  VIS M8 X 25      310     200          +   510  +    *244,80
+        \\Z999  INCONNU                            2
+        \\
+        \\VALEUR DU STOCK                                      +   *8999,90
+        \\The card unit calls the operator (green lamp)
+        \\The printer calls the operator (green lamp)
+        \\Drive 5 calls the operator (green lamp)
+        \\Drive 6 calls the operator (green lamp)
+        \\
+    );
+    test_step.dependOn(&updated.step);
+
+    // The new file serves as the old one, with no cards.
+    const unchanged = b.addRunArtifact(emulator);
+    unchanged.addArgs(&.{ "run", "--protect", "5", "--tape" });
+    unchanged.addPrefixedFileArg("5=", new_stock);
+    unchanged.addArg("--tape");
+    _ = unchanged.addPrefixedOutputFileArg("6=", "newer.tap");
+    unchanged.addArg("--cards");
+    unchanged.addFileArg(b.addWriteFiles().add("none.crd", ""));
+    unchanged.addFileArg(b.path("examples/stock_update.g60"));
+    unchanged.addCheck(.{ .expect_stdout_match = "VALEUR DU STOCK                                      +   *8999,90\n" });
+    test_step.dependOn(&unchanged.step);
+
     const checker = b.addExecutable(.{
         .name = "check_citations",
         .root_module = b.createModule(.{

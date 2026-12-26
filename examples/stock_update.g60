@@ -1,0 +1,387 @@
+* Brings a master file of stock up to date from cards of movements, and prints a report.
+* Make the file with stock_master.g60, then run with
+*     --tape 5=stock.tap --tape 6=new.tap --cards examples/stock_moves.crd
+* Drive 5 has the old file and drive 6 gets the new one.
+*
+* A card has a code in columns 1 to 4, a quantity received in 5 to 10 and one issued in
+* 11 to 16. Cards and items are in the order of their codes. An item can have several
+* cards or none. A card without an item is reported. Quantities have up to 6 figures,
+* and values up to 99999999,99.
+*
+* Four kinds of sequence run at once. The main one compares, computes and lays out lines.
+* Another reads cards and hands them over, a third writes the item before and reads the
+* one after, and a fourth prints. They exchange buffers, never contents, and wait for each
+* other at virtual elements: PROT takes one or queues for it, LIBE gives it up. Some are
+* taken from the start, so the first PROT waits for what another sequence will finish.
+.origin 1000
+TRAD                                                 0
+                                                     1
+   G2   388R  the card code                          2
+ GMIG                                                3
+  TA    308R  lengths around the three blocks        4
+  RA   2200                                          5
+  RA   2217                                          6
+  RA   2220                                          7
+  RA   2237                                          8
+  RA   2240                                          9
+  RA   2257                                         10
+SIMU    227R  the cards start to move               11
+                                                    12
+COMP                                                13
+                                                    14
+   G0   329R                                        15
+   G1   300RS                                       16
+ TRR1    17                                         17
+  31    166R                                        18
+  31    166R  and an empty line                     19
+DERU      1                                         20
+                                                    21
+ LAV      5   the label of the old file             22
+   G0   292RS                                       23
+ TRA                                                24
+  23     32R                                        25
+COMP                                                26
+                                                    27
+   G0   292RS                                       28
+   G1   325R                                        29
+ CMP1     4                                         30
+  03     36R                                        31
+DERU      1                                         32
+                                                    33
+ MAI      5   not this tape: the red lamp           34
+STOP                                                35
+SIMU    210R  the first item, meanwhile             36
+                                                    37
+  31    156R  the first movement                    38
+* An item. The label goes through as one that never has cards.
+  FT     76R  no movement yet                       39
+COMP                                                40
+                                                    41
+   G0   292RS code, name and old quantity           42
+   G1   309R                                        43
+ TRR1     6                                         44
+   G0   315R  nothing received or issued            45
+ EFL      4                                         46
+* Is the movement for this item?
+COMP                                                47
+                                                    48
+   G0   295RS                                       49
+   G1   292RS                                       50
+ CMP1     1                                         51
+  03    112R                                        52
+  02    125R  before it: there is no such item      53
+* It is for a later one, so this one is complete.
+ARIT                                                54
+                                                    55
+   G0   313R                                        56
+   G1   315R                                        57
+   G2   319R                                        58
+ ADDP 0001P   old and received                      59
+ SOUP 00P1P   less issued                           60
+ TERP 00P 2   is the new quantity                   61
+   G1   292RS                                       62
+   A1     6                                         63
+ MULP 02P12   by the price is the value             64
+  24    152R                                        65
+   G0   354R                                        66
+   G2   354R                                        67
+ ADDP 02P02                                         68
+  24    152R                                        69
+   G0   319R                                        70
+   G2   292RS                                       71
+   A2     4                                         72
+ TERP 000 2   into the new file                     73
+ CAL    P1    against the smallest quantity         74
+  RA    307R                                        75
+  31     94R  FT and FJ switch this line            76
+TRAD                                                77
+                                                    78
+ TIPP                                               79
+   G0   309R                                        80
+   G1   300RS                                       81
+   G2   360R                                        82
+ RCL                                                83
+ FIN                                                84
+  TA    307R                                        85
+  04     93R                                        86
+COMP                                                87
+                                                    88
+   G0   347R                                        89
+   G1   300RS                                       90
+   A1    17                                         91
+ TRR1     3                                         92
+  31    166R                                        93
+* The next item: wait for the tape, change blocks round, and set the tape going again.
+PROT    288R                                        94
+                                                    95
+  TA    292R                                        96
+  TB    294R                                        97
+  RB    292R                                        98
+  TB    293R                                        99
+  RB    294R                                       100
+  RA    293R                                       101
+  TA    305R                                       102
+  19    107R                                       103
+SIMU    187R                                       104
+                                                   105
+  31     39R                                       106
+  TB    324R  no more items: later than any card   107
+  RB    292R                                       108
+SIMU    213R                                       109
+                                                   110
+  31     39R                                       111
+* A movement for this item.
+  08    136R  both files are at their end          112
+  07    125R  no code                              113
+ARIT                                               114
+                                                   115
+   G0   315R                                       116
+   G1   295RS                                      117
+   A1     1                                        118
+   G2   315R                                       119
+ ADDP 00012   received                             120
+ ADDP 00012   issued                               121
+  FJ     76R                                       122
+  31    156R                                       123
+  31     47R                                       124
+* A movement for no item.
+TRAD                                               125
+                                                   126
+ TIPP                                              127
+   G0   295RS                                      128
+   G1   300RS                                      129
+   G2   376R                                       130
+ RCL                                               131
+ FIN                                               132
+  31    166R                                       133
+  31    156R                                       134
+  31     47R                                       135
+* The end.
+  31    166R                                       136
+TRAD                                               137
+                                                   138
+ TIPP                                              139
+   G0   350R                                       140
+   G1   300RS                                      141
+   G2   383R                                       142
+ RCL                                               143
+ FIN                                               144
+  31    166R                                       145
+PROT    288R  the new file is complete             146
+                                                   147
+IMPR                                               148
+                                                   149
+ DMF          the green lamp                       150
+STOP                                               151
+IMPR          more than ten figures                152
+                                                   153
+ DMI          incident: the red lamp               154
+STOP                                               155
+* Subroutine: take the next movement out of the box, and leave the old one there.
+  RI    302R                                       156
+PROT    286R                                       157
+                                                   158
+  TA    295R                                       159
+  TB    296R                                       160
+  RA    296R                                       161
+  RB    295R                                       162
+LIBE    284R                                       163
+                                                   164
+  31    302RS                                      165
+* Subroutine: send the line to the printer, and clear the other one for use.
+  RI    303R                                       166
+PROT    290R                                       167
+                                                   168
+  TA    300R                                       169
+  TB    301R                                       170
+  RA    301R                                       171
+  RB    300R                                       172
+SIMU    180R                                       173
+                                                   174
+COMP                                               175
+                                                   176
+   G0   300RS                                      177
+ EFL     30                                        178
+  31    303RS                                      179
+* Sequence that prints a line.
+IMPR                                               180
+                                                   181
+   G0   301RS                                      182
+ IMP      1                                        183
+LIBE    290R                                       184
+                                                   185
+STOP                                               186
+* Sequence that writes the item before and reads the one after.
+DERU      1                                        187
+                                                   188
+ ECR      6                                        189
+   G0   293RS                                      190
+   S0     1                                        191
+ TRA                                               192
+  23    208R                                       193
+  24    208R                                       194
+ LAV      5                                        195
+   G0   294RS                                      196
+ TRA                                               197
+  RA    305R                                       198
+  19    203R                                       199
+  23    206R                                       200
+  24    206R                                       201
+  31    203R                                       202
+LIBE    288R                                       203
+                                                   204
+STOP                                               205
+ MAI      5   incident: the red lamp               206
+STOP                                               207
+ MAI      6                                        208
+STOP                                               209
+DERU      1                                        210
+                                                   211
+  31    195R                                       212
+* Sequence that writes the last item and closes both files.
+DERU      1                                        213
+                                                   214
+ ECR      6                                        215
+   G0   293RS                                      216
+   S0     1                                        217
+ TRA                                               218
+  23    208R                                       219
+  24    208R                                       220
+ ECM                                               221
+ REM      6   rewind, and the green lamps          222
+ REM      5                                        223
+LIBE    288R                                       224
+                                                   225
+STOP                                               226
+* Sequence that reads the cards. A card counts when the second brushes agree with the
+* first, one movement later.
+LECT      1                                        227
+                                                   228
+   G0   298RS                                      229
+ LECM1                                             230
+  24    235R                                       231
+ LECM1                                             232
+  01    237R                                       233
+  31    260R                                       234
+ DMI          wait for cards: the red lamp         235
+  31    229R                                       236
+  TA    298R  the card just read is the one to check 237
+  TB    299R                                       238
+  RA    299R                                       239
+  RB    298R                                       240
+LECT      1                                        241
+                                                   242
+   G0   298RS                                      243
+   G1   299RS                                      244
+ LECM1                                             245
+  07    271R                                       246
+  RA    306R                                       247
+TRAD                                               248
+                                                   249
+ CATP 01                                           250
+   G0   299RS                                      251
+   G1   297RS                                      252
+   G2   356R                                       253
+ RCL                                               254
+ FIN                                               255
+  31    274R                                       256
+  TA    306R                                       257
+  06    260R  that was the last                    258
+  31    237R                                       259
+  TB    324R  a movement later than any item       260
+  RB    297R                                       261
+  31    274R                                       262
+LECT      1                                        263
+                                                   264
+ APIB2        four movements empty the track       265
+ APIB2                                             266
+ APIB2                                             267
+ APIB2                                             268
+ DMF                                               269
+STOP                                               270
+ SCL 1        to the first pocket                  271
+ DMI          incident: the red lamp               272
+STOP                                               273
+* Subroutine: put a movement in the box, and take the old one to fill again.
+  RI    304R                                       274
+PROT    284R                                       275
+                                                   276
+  TA    297R                                       277
+  TB    296R                                       278
+  RA    296R                                       279
+  RB    297R                                       280
+LIBE    286R                                       281
+                                                   282
+  31    304RS                                      283
+* Virtual elements, of two words. The leftmost bit is set when they are taken.
+.word 0
+.word 0
+.word 40000000
+.word 0
+.word 40000000
+.word 0
+.word 0
+.word 0
+* Where the buffers are. Blocks of tape: the item, the one before and the one after.
+.word 4231
+.word 4255
+.word 4301
+* Movements: in hand, in the box, and being filled.
+.word 4322
+.word 4334
+.word 4346
+* Images of cards: to read and to check.
+.word 4064
+.word 4146
+* Lines: to fill and to print.
+.word 3720
+.word 3756
+* Words of the sequences.
+.word 0
+.word 0
+.word 0
+.word 0
+.word 0
+.word 0
+.word 20
+* The item at work: code, name, then old, received, issued, new and value.
+.word 0
+.word 0
+.word 0
+.word 0
+.number 0 0
+.number 0 0
+.number 0 0
+.number 0 0
+.number 0 2
+* A code after all others, and where it is.
+.word 77777777
+.word 2453
+* Texts.
+.word 0
+.text FICHIER 1960
+.text CODE  DESIGNATION   ANCIEN ENTREES SORTIES  NOUVEAU        VALEUR
+.word 0
+.text A COMMANDER
+.text VALEUR DU STOCK
+.number 0 2
+* Layouts: a card, an item, a movement without one, and the last line.
+.cliche MA TL 04 NA 4 6 TL 06 NA 4 6 TL 06 RP
+.cliche MA TL 04 SL 02 TL 12 SL 02
+.cliche NA EL 04 TL 05 TZ TL 01 SL 02
+.cliche NA EL 04 TL 06 SL 02
+.cliche NA EL 04 TL 06 SL 02
+.cliche NS EL 04 TL 05 TZ TL 01 SL 02
+.cliche NS CE TL 08 KU , TZ TL 02 SL 03 RP
+.cliche MA TL 04 SL 02 KL 07 I N C O N N U SL 15
+.cliche NA TL 06 SL 02 NA TL 06 SL 02 RP
+.cliche MA TL 16 SL 37 NS CE TL 08 KU , TZ TL 02 SL 03 RP
+* Bull's own card code needs no change: every code of the matrix stands for itself.
+.mic 0 SP A B C D E F G
+.mic 8 H I J K L M N O
+.mic 16 P Q R S T U V W
+.mic 24 X Y Z . -- -- -- --
+.mic 32 0 1 2 3 4 5 6 7
+.mic 40 8 9 * , ◇ - £ $
+.mic 48 Δ : ' × % < > /
+.mic 56 ( ) − + ≠ Π Σ □
