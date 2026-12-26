@@ -1,28 +1,49 @@
 # gamma60
 
-An emulator of the Bull Gamma 60 (1960), a mainframe whose arithmetic unit, logic
-unit, comparator, drums and tapes each ran on their own and shared one core store.
-Written in Zig from Bull's own documents, without using code or tables from any
-other emulator.
+An emulator of the Bull Gamma 60, a French mainframe of 1960. Its arithmetic unit, logic
+unit, comparator, drums, tapes, card units and printer each ran on their own and shared
+one core store, so one programme could keep several of them busy at once.
 
-## Use
+It is written in Zig from Bull's own documents, without code or tables from any other
+emulator. It runs programmes in code B, Bull's symbolic code, from the command line or
+at an operator's desk on the screen.
 
-Needs Zig 0.17.1.
+![The operator's desk during a stock update](docs/images/desk.png)
 
-    zig build                                      build zig-out/bin/gamma60
-    zig build test                                 run the tests
-    zig build check                                check formatting and citations
-    zig build docs                                 rewrite the two generated documents
+## Start
 
-    gamma60 run --trace examples/invoice.g60       run a code B program
-    gamma60 list examples/invoice.g60              show it in code A
+It needs [Zig](https://ziglang.org/download/) 0.17.1, which fetches the libraries.
+
+    zig build -Ddesk
+    zig-out/bin/gamma60 run examples/sort.g60
+    zig-out/bin/gamma60-desk examples/invoice_list.g60
+
+The first line builds both programs; without `-Ddesk` it builds only the command line.
+The second runs an example and shows what it prints. The third opens the desk: press
+START. Below, `gamma60` stands for `zig-out/bin/gamma60`.
+
+    gamma60 run --trace examples/invoice.g60       show each instruction as it runs
+    gamma60 list examples/invoice.g60              show the programme in code A
     gamma60 help                                   all options
 
-`examples/invoice_line.g60` multiplies a quantity by a price and lays out a line for
-the printer with the transcoder.
+It is developed on macOS. The command line also builds for Linux and Windows, but has not
+been tried there.
 
-`examples/sort.g60` prints ten towns, puts them in alphabetical order with the
-comparator, and prints them again.
+## Examples
+
+Each file in `examples/` starts with what it does, and which tapes or cards it needs.
+
+| Programme | What it shows |
+|---|---|
+| `sort` | the comparator: ten towns put in alphabetical order |
+| `invoice` | arithmetic while the drum is read, then a join |
+| `invoice_line`, `invoice_list` | the transcoder laying out lines, and the printer |
+| `addition`, `lamps` | the desk: typewriter, lamps and switches |
+| `loader` | starting an empty machine from its keys |
+| `card_punch`, `card_list` | the card units |
+| `tape_copy` | magnetic tape |
+| `tape_punch`, `tape_list`, `tape_zones` | paper tape |
+| `stock_master`, `stock_update` | all of it together |
 
 ### Units at work together
 
@@ -40,19 +61,17 @@ shows how they overlap.
 
 ## The desk
 
-    zig build -Ddesk
     zig-out/bin/gamma60-desk examples/invoice.g60
 
-![The operator's desk](docs/images/desk.png)
-
-The operator's desk in a window, in the style of the real ones. Press START to run,
-or STEP for one instruction at a time (Space and S on the keyboard). On the left is
-the programme as it stands in core, and a lamp for each check that can stop the
-machine. In the middle are the printer's paper, the typewriter, and eight lamps for each
-of eight programmes. On the right is what each unit is doing, when it worked, and its
-address registers. Below, core and those registers can be read and changed while the
-machine is stopped, and there are six switches that a programme can test. Point at
-anything and the line at the bottom says what it is.
+The operator's desk in a window, in the style of the real ones. It takes the same
+options for tapes and cards as `gamma60 run`. Press START to run, or STEP for one
+instruction at a time (Space and S on the keyboard). On the left is the programme as it
+stands in core, and a lamp for each check that can stop the machine. In the middle are
+the printer's paper, the typewriter, and eight lamps for each of eight programmes. On
+the right is what each unit is doing, when it worked, and its address registers. Below,
+core and those registers can be read and changed while the machine is stopped, and there
+are six switches that a programme can test. Point at anything and the line at the bottom
+says what it is.
 
 INTERVENTION starts a programme at the address on the keys, also while another one runs.
 `examples/lamps.g60` shows the lamps, and goes round while switch 1 is set.
@@ -182,11 +201,6 @@ a unit's name answers.
 | Code B assembler and lister | done for the units above |
 | Desk: lamps, keys, switches, step modes, registers, switching on, operator's intervention, typewriter with paper tape | done; its directives are ours, as no source prints them |
 
-Bull's worked examples run as tests in `src/tests/`: plates 2 to 5
-register by register, and the printed times of the logic unit and comparator, and the course's program for
-reading tape without stopping between blocks, and its punched card, which must leave
-the transcoder's output index on bit 13.
-
 ## How far to trust it
 
 Every contradiction between sources, every inference and every unknown is in
@@ -197,7 +211,17 @@ its own, so it runs programs in code B but could not yet run an original tape.
 Comments cite sources by key and page. The keys, and how much weight each source
 was given, are in [docs/BIBLIOGRAPHY.md](docs/BIBLIOGRAPHY.md).
 
-## Layout
+## Working on it
+
+    zig build test                                 run the tests
+    zig build check                                check formatting and citations
+    zig build docs                                 rewrite the two documents in docs/
+
+The tests include Bull's own worked examples: plates 2 to 5 of the programming course,
+followed register by register, the printed times of the logic unit and the comparator, a
+programme that reads tape without stopping between blocks, and a punched card.
+
+### Layout
 
     src/word/       the 24-bit word, decimal numbers, instruction layouts
     src/central/    core store, the two distributors, recall chains, events
@@ -222,6 +246,9 @@ when a word it needed arrives; `src/central/journal.zig` explains why.
 
 ## Licence
 
-BSD 3-Clause. The desk embeds the fonts Barlow Condensed and Courier Prime, under
-the SIL Open Font License; their licences are beside them. zig-clap, zgui, zglfw and
-zopengl (MIT) are fetched by the build.
+BSD 3-Clause. The desk contains the fonts Barlow Condensed and Courier Prime, under the
+SIL Open Font License; their licences are beside them in `src/desk/window/fonts/`.
+
+The build fetches these libraries, which are not in this repository: zig-clap, zgui,
+zglfw, zopengl, system_sdk and Dear ImGui under the MIT licence, and GLFW under the zlib
+licence.
