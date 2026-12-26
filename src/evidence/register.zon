@@ -222,6 +222,17 @@
         .citations = .{ .{ .source = .cours, .pages = "p.33-46" }, .{ .source = .maitre, .pages = "technical page" } },
     },
     .{
+        .id = "codes-c-and-d",
+        .subject = "how programmes were put together from subprogrammes",
+        .basis = .unknown,
+        .choice = "Not built. A programme is one file in code B.",
+        .reason = "Maitre describes the steps. A subprogramme in code B is translated to code A with blanks and kept in a library. A sheet in code C lists the subprogrammes and zones, and links the blanks of one to places in another or gives them constants. Cards in code D2, or orders at the desk, supply the rest, and the result can be run. Code D1 gave parameters at the start of a programme and code D3 described a job. The course and Dreyfus confirm that subprogrammes were written apart and assembled. No source found shows a sheet in code C or a card in code D. The 1961 manual refers to the programming brochure for code C; no copy of it has been found.",
+        .citations = .{
+            .{ .source = .maitre, .pages = "software page" }, .{ .source = .cours, .pages = "p.44" },
+            .{ .source = .manual_1961, .pages = "p.28" },     .{ .source = .dreyfus_ejcc, .pages = "p.6" },
+        },
+    },
+    .{
         .id = "element-numbers",
         .subject = "numbers of the elements",
         .basis = .unknown,

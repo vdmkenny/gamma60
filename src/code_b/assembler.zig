@@ -8,6 +8,9 @@
 //! transcoder clichés, four to a word, and `.text WORDS` gives characters, four to a
 //! word. `.mic 32 A B C` gives words of a table for the code matrix from memory 32 of
 //! its half on, as `matrix_table.zig` explains. "*" starts a comment.
+//!
+//! A programme is one file: nothing joins subprogrammes written apart
+//! (`codes-c-and-d`).
 
 const std = @import("std");
 const catena = @import("../word/catena.zig");

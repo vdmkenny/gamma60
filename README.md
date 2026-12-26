@@ -203,7 +203,7 @@ a unit's name answers.
 
 ### Not built
 
-Two things are known to have existed, but the sources found so far say too little to
+Three things are known to have existed, but the sources found so far say too little to
 build them:
 
 - **The incident programme.** A fault in the machine could start a programme that tried
@@ -212,8 +212,13 @@ build them:
   (`central-faults` in the register).
 - **AP3**, the language for scientific work. Only a summary of half a page was found
   (`poyen` in the bibliography). Missing: its grammar, or a programme written in it.
+- **Codes C and D**, which joined subprogrammes written apart in code B into one
+  programme and gave it its last values, such as the number of a tape drive. Here a
+  programme is a single file in code B. Missing: how either was written. Bull's manual of
+  1961 refers to a "programming brochure" for code C, and no copy has been found
+  (`codes-c-and-d` in the register).
 
-If you know of a document that has either, please open an issue.
+If you know of a document that has any of these, please open an issue.
 
 ## How far to trust it
 

@@ -408,6 +408,14 @@ The course prints the position of every field, and the values for the instructio
 
 Sources: `cours` p.33-46; `maitre` technical page
 
+### `codes-c-and-d`: how programmes were put together from subprogrammes
+
+**Emulator:** Not built. A programme is one file in code B.
+
+Maitre describes the steps. A subprogramme in code B is translated to code A with blanks and kept in a library. A sheet in code C lists the subprogrammes and zones, and links the blanks of one to places in another or gives them constants. Cards in code D2, or orders at the desk, supply the rest, and the result can be run. Code D1 gave parameters at the start of a programme and code D3 described a job. The course and Dreyfus confirm that subprogrammes were written apart and assembled. No source found shows a sheet in code C or a card in code D. The 1961 manual refers to the programming brochure for code C; no copy of it has been found.
+
+Sources: `maitre` software page; `cours` p.44; `manual_1961` p.28; `dreyfus_ejcc` p.6
+
 ### `element-numbers`: numbers of the elements
 
 **Emulator:** Comparator 2 and drum n at 100 + n, as printed. The others are ours.
