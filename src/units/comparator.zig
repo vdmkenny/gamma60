@@ -141,6 +141,7 @@ pub const Comparator = struct {
         if (directive.length == 0) return self.finish(.blank, port);
         self.length = @intCast(directive.length);
 
+        // The first of the 5 cycles before the first word (`comparison-start`).
         const decoding = timing.cycle;
         switch (self.operation) {
             .cmp1, .cmp2, .cdb => {

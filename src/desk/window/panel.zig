@@ -7,7 +7,7 @@ const std = @import("std");
 const zgui = @import("zgui");
 
 pub const width = 1600;
-pub const height = 940;
+pub const height = 1000;
 
 pub const Point = [2]f32;
 
@@ -19,6 +19,11 @@ pub const Rect = struct {
 
     pub fn inset(self: Rect, amount: f32) Rect {
         return .{ .x = self.x + amount, .y = self.y + amount, .w = self.w - 2 * amount, .h = self.h - 2 * amount };
+    }
+
+    /// The place of the same size `count` places to the right, 10 units apart.
+    pub fn right(self: Rect, count: usize) Rect {
+        return .{ .x = self.x + (self.w + 10) * @as(f32, @floatFromInt(count)), .y = self.y, .w = self.w, .h = self.h };
     }
 
     fn contains(self: Rect, point: Point) bool {
@@ -52,6 +57,8 @@ pub const color = struct {
     pub const button_face = rgb(0x3b3a35);
     pub const button_ink = rgb(0xf4f0e2);
     pub const red = rgb(0x9c2f22);
+    pub const dead = rgb(0xaea898);
+    pub const dead_ink = rgb(0x7d7768);
 };
 
 fn rgb(comptime hex: u24) u32 {
@@ -132,6 +139,12 @@ pub const Panel = struct {
         self.write(.typewriter, at, size, tint, .left, text);
     }
 
+    pub fn engravedWidth(self: *const Panel, size: f32, text: []const u8) f32 {
+        zgui.pushFont(self.fonts.engraving, size * self.scale);
+        defer zgui.popFont();
+        return zgui.calcTextSize(text, .{})[0] / self.scale;
+    }
+
     fn write(self: *const Panel, face: Face, at: Point, size: f32, tint: u32, alignment: Align, text: []const u8) void {
         const font = switch (face) {
             .engraving => self.fonts.engraving,
@@ -191,6 +204,13 @@ pub const Panel = struct {
             if (self.clicked(area)) result ^= @as(u24, 1) << @intCast(index);
         }
         return result;
+    }
+
+    /// A button that cannot be used now, flush with its plate.
+    pub fn deadButton(self: *const Panel, area: Rect, text: []const u8) void {
+        self.fill(area, color.dead, 4);
+        self.outline(area, color.plate_edge, 4, 1);
+        self.engrave(.{ area.x + area.w / 2, area.y + area.h / 2 - 9 }, 17, color.dead_ink, .center, text);
     }
 
     pub fn pushButton(self: *const Panel, area: Rect, text: []const u8, tint: u32, lit: bool) bool {

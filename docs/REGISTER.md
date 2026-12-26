@@ -32,9 +32,17 @@ Sources: `manual_1961` p.36; `cours` p.66-67
 
 **Emulator:** Card reader, card punch, printer, paper tape, drum, tape selector, arithmetic, transcoder, logic, comparator. The same order serves data and instruction requests, and ties go to the lower number.
 
-The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. The desk, which Maitre says could interrupt with priority, is not emulated. The places of the transcoder and paper tape, the shared order and the tie rule are assumptions.
+The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.
 
 Sources: `navy_1958` Gamma 60 article; `cours` p.4-6; `manual_1961` p.24; `davous` p.3-4, p.8; `maitre` software page
+
+### `comparison-start`: time a comparison takes before its first word
+
+**Emulator:** 5 cycles, then 3 or 5 a word.
+
+The course prints this and shows it cycle by cycle, so one word takes 80 us, or 100 against two bounds. Revue Bull gives at most 70 and 90 us, one cycle less, perhaps without the cycle that receives the directive. Both give the same time for each further word, and the same 50 us for a transfer.
+
+Sources: `cours` p.76, p.78; `revue_bull_1962` comparateur général
 
 ### `drum-speed`: speed of the drum
 
@@ -64,9 +72,9 @@ Sources: `instructions_fr` p.1; `manual_1961` p.30; `cours` p.51
 
 **Emulator:** In the central unit, so that using them costs no core cycle. Addresses 0 to 127 are ordinary core.
 
-The course calls them registers of each element. Davous says they sit in core at special addresses, and Dreyfus and Bataille say addresses 0 to 127 are reserved without saying for what. Davous carries more weight on circuits, but no source gives the layout: 128 words cannot hold two registers for each of 128 elements at one address per word. If the layout is found, chain operations will take a few cycles more and will change those addresses.
+The course calls them registers of each element. Davous says they sit in core at special addresses, and Dreyfus and Bataille say addresses 0 to 127 are reserved without saying for what. Bull's patent of 1957 draws two memories apart from core, with their own selection circuits, and counts them as part of the Program Distributor. Davous is later and carries more weight on circuits, but no source gives the layout: 128 words cannot hold two registers for each of 128 elements at one address per word. If the layout is found, chain operations will take a few cycles more and will change those addresses.
 
-Sources: `cours` p.25-26; `davous` p.7; `dreyfus_ejcc` p.4; `bataille` p.5
+Sources: `cours` p.25-26; `davous` p.7; `dreyfus_ejcc` p.4; `bataille` p.5; `patent_1957_chains` description, memories 63 and 66
 
 ### `tape-density`: time for a word on tape
 
@@ -112,11 +120,11 @@ Sources: `cours` p.27, plate 4
 
 ### `interpretation-time`: time the Program Distributor takes over an instruction
 
-**Emulator:** One cycle to select a request, three to read, one to decode, and one more to send a directive. Other instructions skip the first and last. Leaving a sequence costs only its core transfers.
+**Emulator:** One cycle to select a request, three to read, one to decode, and one more to send a directive. Other instructions skip the first and last. A relative address takes one cycle more. Leaving a sequence costs only its core transfers.
 
-The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The split of the remaining 3 is a guess, as is every figure for instructions other than directives.
+The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. The split of the other cycles is a guess, and so is every figure for instructions other than directives.
 
-Sources: `cours` p.76, p.120
+Sources: `cours` p.76, p.120; `patent_1959` description
 
 ### `held-registers`: how a current-address register keeps its value
 
@@ -154,9 +162,9 @@ Sources: `cours` p.6, p.54
 
 **Emulator:** Every element number has four registers.
 
-Davous counts 128 lines in all, too few for four per element number, so the real matrix must map elements to lines. The mapping is not printed. It would matter only to a program using registers its element does not have.
+Davous counts 128 lines in all, too few for four per element number, so the real matrix must map elements to lines. The patent of 1959 confirms it: 128 lines, one or more to an element, four for the arithmetic unit. The mapping is not printed. It would matter only to a program using registers its element does not have.
 
-Sources: `davous` p.16; `cours` p.43
+Sources: `davous` p.16; `cours` p.43; `patent_1959` description, memory 15
 
 ### `comparator-marks`: marks 7 to 10 of a one-way comparison
 
@@ -184,19 +192,19 @@ Sources: `cours` p.70
 
 ### `cold-start`: how the machine starts
 
-**Emulator:** A program is placed in core and the Program Distributor starts at a given address, serving no element.
+**Emulator:** An empty machine starts as the prototype did: a few words set on the keys read a programme from the desk's paper tape, and the operator's intervention starts them. The loader in the examples is ours. A programme named on the command line is placed in core directly, and START begins it.
 
-Davous says the desk's paper tape reader brings in the few words needed to start when all stores are blank, and that keys on the desk can put any word at any address of core. Loading a program directly stands in for both until the desk is emulated. The address where execution begins and the element served first are not printed.
+Davous says that the desk's paper tape reader brings in the few words needed when all stores are blank. Maitre tells how it was done early in 1960: small programmes set in binary at the desk, such as one that read the tape. No listing of one was found.
 
 Sources: `davous` p.35; `maitre` software page
 
 ### `desk-appearance`: what the desk's lamps and buttons were, and their labels
 
-**Emulator:** The parts are those that the sources describe: registers on lamps, keys for an address and a word, and Bull's ways of halting. Their arrangement is ours, made for use on a screen, and nothing is drawn only for looks.
+**Emulator:** Checkers' lamps, keys and switches are at the left, the typewriter with its paper tape and the programmes' lamps in the centre, switching on and the units at the right. Every part of the desk that Davous or Maitre lists is there. The arrangement within the zones is ours, made for use on a screen.
 
-Davous says that the desk shows the main registers, has keys to force a word into core, and lists five ways of halting. The photographs show the style: grey-beige plates in a dark body, black and red keys, amber lamps, two long strips of lamps. The colours follow the one in colour, corrected by eye for its magenta cast. No label can be read and no drawing was found. The programme listing, the paper, the units' record, the tape plate, the speed and the explanations are additions. The typewriter is left out until programmes can use it.
+Davous describes three zones and Maitre four, which agree if his fourth, the state of the units, is taken with the switching on. The colour photograph shows eight rows of lamps right of the typewriter, as Maitre says. It also shows a button before each row, a plate of three columns of lamps, and two grids with buttons, whose use no source tells, so they are left out. No label can be read, no drawing was found, and no source describes a dial. Colours follow that photograph, corrected by eye for its magenta cast. The programme listing, the printer's paper, the units' record, the tape plate, CLEAR, the speed and the explanations are additions.
 
-Sources: `davous` p.35; `manual_1961` p.47-49; `photographs` both views; `natan` photograph in 2018/2
+Sources: `davous` p.35; `maitre` software page; `manual_1961` p.47-49; `photographs` both views; `natan` photograph in 2018/2
 
 ### `selector-numbers`: element numbers of a tape selector
 
@@ -253,6 +261,22 @@ Sources: `cours` p.130, p.134; `manual_1961` p.45; `davous` p.27
 The second drive was an option, for two forms side by side or one over the other. Both receive the same line of print.
 
 Sources: `cours` p.130-134; `manual_1961` p.46-47
+
+### `operator-intervention`: what the operator's intervention does to the programmes that run
+
+**Emulator:** A sequence starts at the address on the keys, for no element, once the Program Distributor has finished the sequence it is in and before it answers any element. Other programmes go on. It cannot break into a loop that never leaves the Program Distributor, and after an incident CLEAR must come first.
+
+Dreyfus describes a special cut at the console: set a new first address, press the button, and a new programme starts, also when the machine already runs; the other one may stop. Maitre names the button, says that it first launched the machine and later the supervisor, and that only the desk could interrupt with priority. Neither says at which point it takes effect.
+
+Sources: `dreyfus_wjcc` discussion after the paper; `maitre` software page
+
+### `power-sequence`: steps of switching the machine on and off
+
+**Emulator:** First the supplies, then the clock, for the whole machine. Switching off is a single step that can be taken at any time. Core, drums, tapes and paper keep what they hold, and every register is lost.
+
+Davous says that the desk switches on clocks and supplies in the wanted order, without giving it. A clock needs its supplies. Maitre says that the central unit and the elements were switched separately, which is not emulated. Magnetic cores and surfaces hold without current.
+
+Sources: `davous` p.34-35; `maitre` software page
 
 ## Unknowns: our own choices
 
@@ -370,7 +394,7 @@ Sources: `cours` p.101
 
 **Emulator:** Paper tape (BPT, TBP), IBM cards (CET, CEM) and the restart datum (RCL with G, FIN with R) are refused by the assembler.
 
-The restart datum and paper tape are described at length and can follow with the paper tape reader; the codes of the special functions in the matrix are not printed. No Bull source prints the IBM card code or its pretranscoder.
+The restart datum and paper tape are described at length and can follow with the paper tape units; the codes of the special functions in the matrix are not printed. No Bull source prints the IBM card code or its pretranscoder.
 
 Sources: `cours` p.91-96, p.105-108
 
@@ -389,3 +413,35 @@ Sources: `cours` p.134-135
 Each customer ordered paper in any length by the half inch, and the hole could be at any level.
 
 Sources: `cours` p.133
+
+### `desk-directives`: directives of the desk as an element
+
+**Emulator:** LIR reads X words from the operator and TAP types X words, both at current address 0. C.C. is empty for characters, N for figures and B for binary. An order may be shorter than asked: text is filled with blanks at the right, figures with zeros at the left. Mark 1 says that nothing was typed. VOY 23 lights lamp 3 of programme 2 and VOY 123 puts it out. COM gives marks 1 to 6 for the switches that are set. Marks 24 and 21 refuse an operand that makes no sense. A key that the code does not have is refused as it is struck.
+
+That the desk is an element with a typewriter, that directives light and put out its 64 lamps, and that programmes test its six switches is all told by Davous and Maitre. The cut is PUPI for Maitre and DESK in the 1961 manual; the French name goes with the other cuts here. No source found prints a directive or a mark, and the manual's instruction tables leave the desk out. LIR with a length is the directive of the paper tape reader. The other names are ours, from taper, voyant and commutateur.
+
+Sources: `davous` p.8, p.35; `maitre` software page; `manual_1961` p.47, p.57, p.62-66; `instructions_fr` p.4
+
+### `desk-codes`: how binary is typed, and the code of the desk's paper tape
+
+**Emulator:** Binary is typed as eight octal digits a word. The paper tape holds the typewriter's characters and line ends, and its file is plain text.
+
+Davous names three codes, pure binary, decimal digits of 4 bits and characters of 6, without saying how binary looked on paper. Octal is how listings here show words. No source gives the code of the desk's own tape.
+
+Sources: `davous` p.35
+
+### `typewriter-line`: length of the typewriter's line
+
+**Emulator:** 72 characters, or 18 words. The carriage returns after each directive and takes no time.
+
+Only the speed, 10 characters a second, is printed. Natan names Remington as its maker but gives no model. 72 is a whole number of words in all three codes.
+
+Sources: `davous` p.35; `natan` 2018/2
+
+### `checker-lamps`: which checkers the desk's incident lamps showed
+
+**Emulator:** A lamp for each fault that stops the emulated central unit, and one that is lit while an element's last marks include an incident.
+
+Davous says that lamps give the state of all the checkers of the central unit, and that they show the word in error and the place. He names two of the checks: check digits, which Maitre also puts on the desk, and the address that core has selected. The other lamps are for faults of the emulator.
+
+Sources: `davous` p.3, p.35; `maitre` software page

@@ -1,0 +1,23 @@
+* Lights three of the desk's lamps in turn and says so. While switch 1 is set it
+* goes round again.
+.origin 100
+PUPI                                               0
+                                                   1
+ VOY     11                                        2
+   G0    17R                                       3
+ TAP      2                                        4
+ VOY     12                                        5
+   G0    19R                                       6
+ TAP      2                                        7
+ VOY     13                                        8
+   G0    21R                                       9
+ TAP      2                                       10
+ VOY    111  put them out                         11
+ VOY    112                                       12
+ VOY    113                                       13
+ COM                                              14
+  01      2R                                      15
+STOP                                              16
+.text LAMPE 1
+.text LAMPE 2
+.text LAMPE 3

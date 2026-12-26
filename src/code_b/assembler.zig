@@ -30,6 +30,7 @@ const drum = @import("../units/drum.zig");
 const logic = @import("../units/logic.zig");
 const transcoder = @import("../units/transcoder.zig");
 const printer = @import("../units/printer.zig");
+const desk = @import("../units/desk.zig");
 const cliche = @import("../units/cliche.zig");
 const character = @import("../word/character.zig");
 const tape_selector = @import("../units/tape_selector.zig");
@@ -319,8 +320,18 @@ pub const Assembler = struct {
             .tamb => self.drumDirective(name, sheet),
             .deru => self.tapeDirective(name, sheet),
             .impr => self.printerDirective(name, sheet),
+            .pupi => self.deskDirective(name, sheet),
             else => error.UnknownDirective,
         };
+    }
+
+    fn deskDirective(self: *const Assembler, name: []const u8, sheet: Sheet) Error!u20 {
+        const operation = try deskOperation(name, sheet);
+        if (operation == .com) {
+            if (try sheet.number() != 0) return error.BadVariable;
+            if (sheet.hasFunction()) return error.BadAddressFunction;
+        }
+        return self.operandDirective(operation, sheet);
     }
 
     fn operandDirective(self: *const Assembler, operation: anytype, sheet: Sheet) Error!u20 {
@@ -493,6 +504,18 @@ fn comparatorOperation(name: []const u8, sheet: Sheet) Error!comparator.Operatio
             '2' => .trr2,
             else => error.BadComplementaryCode,
         },
+    };
+}
+
+/// The code of the conversation is in C.C. (`desk-directives`).
+fn deskOperation(name: []const u8, sheet: Sheet) Error!desk.Operation {
+    const Name = enum { lir, tap, voy, com };
+    const code = std.mem.findScalar(u8, " NB", sheet.codes[0]) orelse return error.BadComplementaryCode;
+    return switch (std.meta.stringToEnum(Name, name) orelse return error.UnknownDirective) {
+        .lir => ([_]desk.Operation{ .lir, .lirn, .lirb })[code],
+        .tap => ([_]desk.Operation{ .tap, .tapn, .tapb })[code],
+        .voy => if (code == 0) .voy else error.BadComplementaryCode,
+        .com => if (code == 0) .com else error.BadComplementaryCode,
     };
 }
 

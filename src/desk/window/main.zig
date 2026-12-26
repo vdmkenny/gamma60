@@ -1,7 +1,6 @@
 //! The operator's desk in a window.
 
 const std = @import("std");
-const fatal = std.process.fatal;
 const clap = @import("clap");
 const command_line = @import("command_line");
 const gamma60 = @import("gamma60");
@@ -9,7 +8,9 @@ const zgui = @import("zgui");
 const zglfw = @import("zglfw");
 const zopengl = @import("zopengl");
 const Control = gamma60.control.Control;
+const Program = gamma60.assembler.Program;
 const Desk = @import("view.zig").Desk;
+const Strokes = @import("view.zig").Strokes;
 const Language = @import("language.zig").Language;
 const panel = @import("panel.zig");
 
@@ -19,6 +20,8 @@ const parameters = clap.parseParamsComptime(
     \\-l, --language <lang>  en or fr. [default: en]
     \\-T, --tape <mounting>... Put a tape file on a drive, as in 5=stock.tap. Repeatable.
     \\-p, --protect <drive>... Forbid recording on this drive. Repeatable.
+    \\-r, --reader <path>    Put this text in the desk's reader as a paper tape.
+    \\-P, --punch <path>     Write what the desk has punched to this file at the end.
     \\<path>
     \\
 );
@@ -41,14 +44,18 @@ pub fn main(init: std.process.Init) !void {
         std.process.exit(2);
     };
     if (parsed.args.help != 0) return clap.helpToFile(init.io, .stdout(), clap.Help, &parameters, .{});
-    const path = parsed.positionals[0] orelse fatal("name a code B program, such as examples/invoice.g60", .{});
-    const program = command_line.readProgram(arena, init.io, path);
+    const program: Program = if (parsed.positionals[0]) |path|
+        command_line.readProgram(arena, init.io, path)
+    else
+        .{ .origin = 0, .words = &.{} };
     const config = if (parsed.args.machine) |file| try command_line.readConfig(arena, init.io, file) else gamma60.machine.Config{};
 
     var control: Control = try .init(init.gpa, config, program);
     defer control.deinit();
     try command_line.mountTapes(init.gpa, init.io, &control.machine, parsed.args.tape, parsed.args.protect);
-    try control.reset();
+    if (parsed.args.reader) |path| try command_line.loadReader(init.gpa, init.io, &control.machine, path);
+    // Without a programme the operator starts from a machine switched off.
+    if (parsed.positionals[0] == null) try control.switchOff() else try control.reset();
     var desk: Desk = .{ .control = &control, .spoken = parsed.args.language orelse .en };
 
     try zglfw.init();
@@ -62,6 +69,9 @@ pub fn main(init: std.process.Init) !void {
         .engraving = zgui.io.addFontFromMemory(@embedFile("fonts/BarlowCondensed-Medium.ttf"), 16),
         .typewriter = zgui.io.addFontFromMemory(@embedFile("fonts/CourierPrime-Regular.ttf"), 16),
     };
+    // Before the backend's own callbacks, which pass events on to these.
+    _ = window.setCharCallback(keepCharacter);
+    _ = window.setKeyCallback(keepKey);
     zgui.backend.init(window);
     defer zgui.backend.deinit();
 
@@ -79,6 +89,24 @@ pub fn main(init: std.process.Init) !void {
         window.swapBuffers();
     }
     try command_line.saveTapes(init.io, &control.machine, parsed.args.tape);
+    if (parsed.args.punch) |path| try command_line.savePunched(init.io, &control.machine, path);
+}
+
+/// Keys struck since the last frame, in order. GLFW reports them to functions
+/// without a context.
+var struck: Strokes = .{};
+
+fn keepCharacter(_: *zglfw.Window, codepoint: u32) callconv(.c) void {
+    if (gamma60.character.codeTyped(std.math.cast(u21, codepoint) orelse return)) |code| struck.add(.{ .character = code });
+}
+
+fn keepKey(_: *zglfw.Window, key: zglfw.Key, _: c_int, action: zglfw.Action, _: zglfw.Mods) callconv(.c) void {
+    if (action == .release) return;
+    struck.add(switch (key) {
+        .enter, .kp_enter => .end_of_line,
+        .backspace => .backspace,
+        else => return,
+    });
 }
 
 fn openWindow() !*zglfw.Window {
@@ -87,12 +115,24 @@ fn openWindow() !*zglfw.Window {
     zglfw.windowHint(.opengl_profile, .opengl_core_profile);
     zglfw.windowHint(.opengl_forward_compat, true);
     zglfw.windowHint(.samples, 4);
-    const window = try zglfw.createWindow(panel.width, panel.height, "Gamma 60", null, null);
+    const width, const height = try windowSize();
+    const window = try zglfw.createWindow(width, height, "Gamma 60", null, null);
     errdefer window.destroy();
     zglfw.makeContextCurrent(window);
     zglfw.swapInterval(1);
     try zopengl.loadCoreProfile(zglfw.getProcAddress, gl_major, gl_minor);
     return window;
+}
+
+/// The desk at full size, or as large as the screen allows with room for its bars.
+fn windowSize() ![2]c_int {
+    const bars = 120;
+    const monitor = zglfw.getPrimaryMonitor() orelse return .{ panel.width, panel.height };
+    const mode = try zglfw.getVideoMode(monitor);
+    const across = @as(f32, @floatFromInt(mode.width)) / panel.width;
+    const down = @as(f32, @floatFromInt(mode.height - bars)) / panel.height;
+    const scale = @max(0.4, @min(1, across, down));
+    return .{ @intFromFloat(panel.width * scale), @intFromFloat(panel.height * scale) };
 }
 
 fn showFrame(desk: *Desk, window: *zglfw.Window, fonts: panel.Fonts, size: [2]c_int) !void {
@@ -102,7 +142,8 @@ fn showFrame(desk: *Desk, window: *zglfw.Window, fonts: panel.Fonts, size: [2]c_
     gl.clear(gl.COLOR_BUFFER_BIT);
     zgui.backend.newFrame(@intCast(size[0]), @intCast(size[1]));
     const sheet: panel.Panel = .begin(fonts, .{ @floatFromInt(size[0]), @floatFromInt(size[1]) }, pointerIn(window, size));
-    try desk.show(&sheet);
+    try desk.show(&sheet, struck.items());
+    struck = .{};
     zgui.backend.draw();
 }
 

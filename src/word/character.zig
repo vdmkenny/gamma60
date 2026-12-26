@@ -108,6 +108,12 @@ pub fn codeOf(graphic: u21) ?Code {
     return null;
 }
 
+/// As `codeOf`, for text from a modern keyboard.
+pub fn codeTyped(graphic: u21) ?Code {
+    const upper: u21 = if (graphic < 128) std.ascii.toUpper(@intCast(graphic)) else graphic;
+    return codeOf(upper);
+}
+
 pub fn graphicOf(code: Code) ?u21 {
     return (table[code] orelse return null)[0];
 }

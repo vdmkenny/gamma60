@@ -31,9 +31,11 @@ pub const Kind = enum {
     leba,
     /// Paper tape punch.
     peba,
+    /// The operator's desk, pupitre [maitre software page, davous p.8].
+    pupi,
 
     /// Rank in both priority chains, 0 first. Order from navy_1958; the places of
-    /// the transcoder and the paper tape units are assumed (`priority-order`).
+    /// the transcoder, the paper tape units and the desk are assumed (`priority-order`).
     pub fn rank(self: Kind) u4 {
         return switch (self) {
             .lect => 0,
@@ -45,8 +47,9 @@ pub const Kind = enum {
             .deru => 6,
             .arit => 7,
             .trad => 8,
-            .logi => 9,
-            .comp => 10,
+            .pupi => 9,
+            .logi => 10,
+            .comp => 11,
         };
     }
 
@@ -59,6 +62,7 @@ pub const Kind = enum {
             .comp => .{ 2, 1 },
             .trad => .{ 3, 1 },
             .logi => .{ 4, 1 },
+            .pupi => .{ 5, 1 },
             .lect => .{ 10, 10 },
             .pect => .{ 20, 10 },
             .impr => .{ 30, 10 },

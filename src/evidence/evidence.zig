@@ -16,6 +16,13 @@ pub const Source = enum {
     dreyfus_ejcc,
     dreyfus_wjcc,
     navy_1958,
+    adp_1957,
+    patent_1957_transfers,
+    patent_1957_lengths,
+    patent_1957_chains,
+    patent_1959,
+    computers_automation_1960,
+    revue_bull_1962,
     photographs,
     bataille,
     maitre,
@@ -32,6 +39,16 @@ pub const Reference = struct {
     location: []const u8,
     /// How far the source is trusted, and for what.
     weight: []const u8,
+};
+
+/// A source that is known to exist but has not been read.
+pub const Lead = struct {
+    title: []const u8,
+    authors: []const u8,
+    year: []const u8,
+    published: []const u8,
+    /// Where a copy is, or where it is mentioned.
+    location: []const u8,
 };
 
 pub const Citation = struct { source: Source, pages: []const u8 };
@@ -56,6 +73,7 @@ pub const Entry = struct {
 };
 
 pub const bibliography: std.EnumArray(Source, Reference) = .init(@import("bibliography.zon"));
+pub const leads: []const Lead = @import("leads.zon");
 pub const register: []const Entry = @import("register.zon");
 
 pub fn writeBibliography(writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -69,6 +87,8 @@ pub fn writeBibliography(writer: *std.Io.Writer) std.Io.Writer.Error!void {
             reference.year, reference.location, reference.weight,
         });
     }
+    try writer.writeAll("\n## Not read yet\n\nGenerated from `src/evidence/leads.zon`. Nothing in the emulator rests on these.\n\n");
+    for (leads) |lead| try writer.print("- {s}. *{s}*. {s}, {s}. {s}.\n", .{ lead.authors, lead.title, lead.published, lead.year, lead.location });
 }
 
 pub fn writeRegister(writer: *std.Io.Writer) std.Io.Writer.Error!void {

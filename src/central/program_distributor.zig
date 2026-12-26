@@ -47,6 +47,8 @@ pub const ProgramDistributor = struct {
     serving: element.Number = 0,
     /// The served element has yet to be given a directive or let go.
     owes_release: bool = false,
+    /// The last instruction had a relative address to work out.
+    calculated: bool = false,
     /// Register A, for analysis: the served element's qualitative word
     /// [cours p.54].
     analysis: Catena = .blank,
@@ -84,10 +86,19 @@ pub const ProgramDistributor = struct {
         self.current = self.sequences[number].next orelse return error.RequestWithoutAddress;
     }
 
+    /// Turns to a sequence that belongs to no element.
+    pub fn serveNone(self: *ProgramDistributor, address: Address) void {
+        self.serving = 0;
+        self.owes_release = false;
+        self.analysis = .blank;
+        self.current = address;
+    }
+
     /// Reads and carries out one instruction.
     pub fn step(self: *ProgramDistributor, core: *Journal, around: Surroundings) Error!Outcome {
         const origin = self.current;
         self.current +%= 1;
+        self.calculated = false;
         return self.execute(core, around, origin, try .decode(try core.read(origin)));
     }
 
@@ -120,13 +131,13 @@ pub const ProgramDistributor = struct {
         switch (instruction) {
             .branch => |branch| {
                 if (!try branch.condition.holds(self.analysis)) return .proceed;
-                const target = try resolve(core, origin, branch.operand);
+                const target = try self.resolve(core, origin, branch.operand);
                 self.output = .{ .address = self.current };
                 self.current = target;
                 return .proceed;
             },
             .register => |register| {
-                const operand = try resolve(core, origin, register.operand);
+                const operand = try self.resolve(core, origin, register.operand);
                 const held = around.registers[register.register];
                 const value = switch (register.operation) {
                     .g => operand,
@@ -146,7 +157,7 @@ pub const ProgramDistributor = struct {
                 const characteristic = switch (around.elements[self.serving]) {
                     .absent => return error.UnknownElement,
                     .takes_none => directive.characteristic,
-                    .takes_operand => try resolveDirective(core, origin, directive.characteristic),
+                    .takes_operand => try self.resolveDirective(core, origin, directive.characteristic),
                 };
                 self.owes_release = false;
                 self.sequences[self.serving].next = self.current;
@@ -178,7 +189,7 @@ pub const ProgramDistributor = struct {
             if (!complete) return .leave;
         }
 
-        const target = try resolve(core, origin, cut.operand);
+        const target = try self.resolve(core, origin, cut.operand);
         switch (cut.kind) {
             .normal, .keep_requester, .ignore_occupation => {
                 const number = std.math.cast(element.Number, target) orelse return error.UnknownElement;
@@ -242,7 +253,7 @@ pub const ProgramDistributor = struct {
             else => {},
         }
 
-        const operand = try resolve(core, origin, central.operand);
+        const operand = try self.resolve(core, origin, central.operand);
         switch (central.operation) {
             .ri => try self.store(core, operand, .{ .address = self.output.address }),
             .ge => self.serving = std.math.cast(element.Number, operand) orelse return error.UnknownElement,
@@ -289,6 +300,19 @@ pub const ProgramDistributor = struct {
         return .proceed;
     }
 
+    /// Relative address first, then substitution [cours p.45, manual_1961 p.30].
+    fn resolve(self: *ProgramDistributor, core: *Journal, origin: Address, operand: instruction_word.Operand) journal.Error!Address {
+        if (operand.relative) self.calculated = true;
+        const address = operand.located(origin);
+        return if (operand.substituted) (try core.read(address)).address else address;
+    }
+
+    fn resolveDirective(self: *ProgramDistributor, core: *Journal, origin: Address, characteristic: u20) journal.Error!u20 {
+        var parts: instruction_word.OperandDirective = @bitCast(characteristic);
+        parts.operand = .{ .address = try self.resolve(core, origin, parts.operand) };
+        return @bitCast(parts);
+    }
+
     fn activate(self: *ProgramDistributor, number: element.Number, address: Address) void {
         self.sequences[number].next = address;
         self.requests.set(number);
@@ -299,18 +323,6 @@ pub const ProgramDistributor = struct {
         self.output = word;
     }
 };
-
-/// Relative address first, then substitution [cours p.45, manual_1961 p.30].
-fn resolve(core: *Journal, origin: Address, operand: instruction_word.Operand) journal.Error!Address {
-    const address = operand.located(origin);
-    return if (operand.substituted) (try core.read(address)).address else address;
-}
-
-fn resolveDirective(core: *Journal, origin: Address, characteristic: u20) journal.Error!u20 {
-    var parts: instruction_word.OperandDirective = @bitCast(characteristic);
-    parts.operand = .{ .address = try resolve(core, origin, parts.operand) };
-    return @bitCast(parts);
-}
 
 /// An element that exists only as two image words in core. They play the parts of
 /// registers B and C, and the leftmost bit of the first is the occupation mark

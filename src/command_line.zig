@@ -9,6 +9,7 @@ const assembler = gamma60.assembler;
 const Machine = gamma60.machine.Machine;
 const tape_drive = gamma60.tape_drive;
 const tape_file = gamma60.tape_file;
+const PaperTape = gamma60.paper_tape.PaperTape;
 
 const max_file_size: Io.Limit = .limited(1 << 20);
 
@@ -71,6 +72,27 @@ fn readTape(gpa: std.mem.Allocator, io: Io, path: []const u8) gamma60.tape.Tape 
     };
     defer gpa.free(file);
     return tape_file.read(gpa, file) catch |err| fatal("{s}: {t}", .{ path, err });
+}
+
+/// Puts a text file in the desk's reader as a paper tape.
+pub fn loadReader(gpa: std.mem.Allocator, io: Io, machine: *Machine, path: []const u8) !void {
+    const desk = machine.desk() orelse fatal("this machine has no desk to read {s}", .{path});
+    const text = Io.Dir.cwd().readFileAlloc(io, path, gpa, max_file_size) catch |err|
+        fatal("cannot read {s}: {t}", .{ path, err });
+    defer gpa.free(text);
+    desk.reader = PaperTape.fromText(gpa, text) catch |err| fatal("{s}: {t}", .{ path, err });
+}
+
+/// Writes what the desk has punched to a file, if anything.
+pub fn savePunched(io: Io, machine: *Machine, path: []const u8) !void {
+    const desk = machine.desk() orelse return;
+    if (desk.punched.frames.items.len == 0) return;
+    var file = try Io.Dir.cwd().createFile(io, path, .{});
+    defer file.close(io);
+    var buffer: [4096]u8 = undefined;
+    var writer = file.writer(io, &buffer);
+    try desk.punched.writeText(&writer.interface);
+    try writer.interface.flush();
 }
 
 /// Writes back the tapes that were recorded on.

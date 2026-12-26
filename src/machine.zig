@@ -18,13 +18,17 @@ const Port = port_module.Port;
 
 const Arithmetic = @import("units/arithmetic.zig").Arithmetic;
 const Comparator = @import("units/comparator.zig").Comparator;
+const Desk = @import("units/desk.zig").Desk;
 const Drum = @import("units/drum.zig").Drum;
 const Logic = @import("units/logic.zig").Logic;
 const tape_drive = @import("units/tape_drive.zig");
 const Printer = @import("units/printer.zig").Printer;
 const Transcoder = @import("units/transcoder.zig").Transcoder;
 const TapeSelector = @import("units/tape_selector.zig").TapeSelector;
+const Paper = @import("media/paper.zig").Paper;
+const PaperTape = @import("media/paper_tape.zig").PaperTape;
 const Tape = @import("media/tape.zig").Tape;
+const Typescript = @import("media/typescript.zig").Typescript;
 
 pub const Unit = union(enum) {
     arit: Arithmetic,
@@ -34,6 +38,7 @@ pub const Unit = union(enum) {
     tamb: Drum,
     impr: Printer,
     deru: TapeSelector,
+    pupi: Desk,
 
     fn init(gpa: std.mem.Allocator, entry: Config.Entry, drives: *tape_drive.Bank) !Unit {
         return switch (entry.kind) {
@@ -44,6 +49,7 @@ pub const Unit = union(enum) {
             .deru => .{ .deru = try .init(gpa, @intCast(entry.index), drives) },
             .trad => .{ .trad = .{} },
             .impr => .{ .impr = .init(gpa) },
+            .pupi => .{ .pupi = .init(gpa) },
             .lect, .pect, .leba, .peba => error.UnitNotImplemented,
         };
     }
@@ -51,14 +57,14 @@ pub const Unit = union(enum) {
     fn deinit(self: *Unit, gpa: std.mem.Allocator) void {
         switch (self.*) {
             inline .tamb, .deru => |*unit| unit.deinit(gpa),
-            .impr => |*printer| printer.deinit(),
+            inline .impr, .pupi => |*unit| unit.deinit(),
             .arit, .logi, .comp, .trad => {},
         }
     }
 
     fn handle(self: *Unit, input: port_module.Input, port: *Port) std.mem.Allocator.Error!void {
         switch (self.*) {
-            inline .deru, .impr => |*unit| try unit.handle(input, port),
+            inline .deru, .impr, .pupi => |*unit| try unit.handle(input, port),
             inline else => |*unit| unit.handle(input, port),
         }
     }
@@ -66,7 +72,7 @@ pub const Unit = union(enum) {
     fn presence(self: Unit) program.Presence {
         return switch (self) {
             .arit, .logi, .trad => .takes_none,
-            .comp, .tamb, .deru, .impr => .takes_operand,
+            .comp, .tamb, .deru, .impr, .pupi => .takes_operand,
         };
     }
 };
@@ -91,6 +97,7 @@ pub const Config = struct {
         .{ .kind = .comp },
         .{ .kind = .logi },
         .{ .kind = .trad },
+        .{ .kind = .pupi },
         .{ .kind = .impr },
         .{ .kind = .tamb, .index = 1 },
         .{ .kind = .tamb, .index = 2 },
@@ -100,12 +107,15 @@ pub const Config = struct {
     pub const Entry = struct { kind: element.Kind, index: u7 = 0 };
 };
 
+const desk_number = element.Kind.pupi.number(0) catch unreachable;
+
 /// Interpretation takes 6 cycles from request to usable directive [cours p.120],
-/// of which reading the instruction takes 3. The split of the rest is ours, as is
-/// using the same delay for other instructions (`interpretation-time`).
+/// of which reading the instruction takes 3 (`interpretation-time`).
 const selection_time = timing.cycle;
 const decoding_time = timing.cycle;
 const dispatch_time = timing.cycle;
+/// Working out a relative address [patent_1959 description].
+const calculation_time = timing.cycle;
 
 pub const Machine = struct {
     gpa: std.mem.Allocator,
@@ -126,6 +136,8 @@ pub const Machine = struct {
     events: event_queue.EventQueue(Event) = .{},
     next_free_cycle: Time = 0,
     arbitration_due: bool = false,
+    /// Where the operator asked for a sequence that has yet to start.
+    intervention: ?Address = null,
     observer: ?Observer = null,
 
     pub const Error = CoreStore.Error || program.Error || std.mem.Allocator.Error || error{ElementBusy};
@@ -219,6 +231,30 @@ pub const Machine = struct {
         self.drives.restart();
     }
 
+    /// Takes over what a machine about to be discarded holds without power: core,
+    /// drums and paper. Both must have been built alike.
+    pub fn takeStores(self: *Machine, previous: *Machine) void {
+        std.mem.swap(CoreStore, &self.core, &previous.core);
+        for (self.units.items, previous.units.items) |*unit, *old| switch (unit.*) {
+            .tamb => |*new| std.mem.swap([]Catena, &new.surface, &old.tamb.surface),
+            .impr => |*new| std.mem.swap(Paper, &new.paper, &old.impr.paper),
+            .pupi => |*new| std.mem.swap(Typescript, &new.log, &old.pupi.log),
+            .arit, .logi, .comp, .trad, .deru => {},
+        };
+    }
+
+    /// Takes over what the operator has set on the desk of a machine about to be
+    /// discarded: its paper tapes and switches.
+    pub fn takeDeskSettings(self: *Machine, previous: *Machine) void {
+        const new = self.desk() orelse return;
+        const old = previous.desk().?;
+        std.mem.swap(PaperTape, &new.reader, &old.reader);
+        std.mem.swap(PaperTape, &new.punched, &old.punched);
+        new.reader_on = old.reader_on;
+        new.punch_on = old.punch_on;
+        new.switches = old.switches;
+    }
+
     /// The operator has finished with a drive. Orders may have been waiting for it.
     pub fn closeDoor(self: *Machine, number: tape_drive.Number) Error!void {
         self.drives.at(number).closeDoor(self.now);
@@ -233,6 +269,25 @@ pub const Machine = struct {
         try self.wake(number);
     }
 
+    /// The desk's typewriter and paper tape, if the machine has them.
+    pub fn desk(self: *Machine) ?*Desk {
+        const unit = self.unitOf(desk_number) orelse return null;
+        return &unit.pupi;
+    }
+
+    /// The operator strikes a key of the typewriter. False if it had no effect.
+    pub fn strike(self: *Machine, key: Desk.Key) Error!bool {
+        const accepted = try self.desk().?.strike(key);
+        if (accepted and key == .end_of_line) try self.wake(desk_number);
+        return accepted;
+    }
+
+    /// The operator starts or stops the desk's paper tape reader.
+    pub fn switchReader(self: *Machine, on: bool) Error!void {
+        self.desk().?.reader_on = on;
+        try self.wake(desk_number);
+    }
+
     fn wake(self: *Machine, number: element.Number) Error!void {
         try self.schedule(0, .elapsed, .{ .unit = .{ .number = number, .input = .woken } });
     }
@@ -240,7 +295,19 @@ pub const Machine = struct {
     /// Starts a sequence at `address` on behalf of no element (`cold-start`).
     pub fn start(self: *Machine, address: Address) !void {
         if (self.activity != .idle) return error.AlreadyRunning;
-        self.program_distributor.current = address;
+        try self.launch(address);
+    }
+
+    /// The operator's intervention starts a sequence as soon as the Program
+    /// Distributor is free, before any element's request (`operator-intervention`).
+    pub fn intervene(self: *Machine, address: Address) Error!void {
+        if (self.activity == .idle) return self.launch(address);
+        self.intervention = address;
+    }
+
+    fn launch(self: *Machine, address: Address) Error!void {
+        self.intervention = null;
+        self.program_distributor.serveNone(address);
         self.begin(.stepping);
         try self.transact();
     }
@@ -278,6 +345,7 @@ pub const Machine = struct {
             },
             .outcome => |outcome| try self.conclude(outcome),
             .select_request => {
+                if (self.intervention) |address| return self.launch(address);
                 const number = self.mostUrgentRequest();
                 try self.program_distributor.serve(number, self.elements[number].?.qualitative);
                 self.begin(.stepping);
@@ -390,7 +458,9 @@ pub const Machine = struct {
                 .outcome = outcome,
             },
         });
-        const delay = decoding_time + if (outcome == .directive) dispatch_time else 0;
+        var delay = decoding_time;
+        if (outcome == .directive) delay += dispatch_time;
+        if (attempt.calculated) delay += calculation_time;
         try self.schedule(delay, .elapsed, .{ .outcome = outcome });
     }
 
@@ -424,6 +494,7 @@ pub const Machine = struct {
             .leave => return self.proceedWith(.leaving),
             .idle => {
                 self.activity = .idle;
+                if (self.intervention) |address| return self.launch(address);
                 try self.attendRequests();
             },
         }

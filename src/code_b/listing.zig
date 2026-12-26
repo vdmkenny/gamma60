@@ -16,6 +16,7 @@ const drum = @import("../units/drum.zig");
 const logic = @import("../units/logic.zig");
 const tape_selector = @import("../units/tape_selector.zig");
 const printer = @import("../units/printer.zig");
+const desk = @import("../units/desk.zig");
 const transcoder = @import("../units/transcoder.zig");
 const assembler = @import("assembler.zig");
 
@@ -152,6 +153,14 @@ pub const Listed = struct {
                 if (!location.exists()) return error.NotExpressible;
                 return self.withOperand(columns, .{ .address = location.toIndex() });
             },
+            .pupi => {
+                const parts: OperandDirective = @bitCast(characteristic);
+                const operation: desk.Operation = @fromBackingInt(parts.code);
+                if (operation == .com) return .{ .operation = "com" };
+                const name = try tagOf(operation);
+                const code: u8 = if (name.len > 3) std.ascii.toUpper(name[3]) else ' ';
+                return self.withOperand(.{ .operation = name[0..3], .codes = .{ code, ' ' } }, parts.operand);
+            },
             .impr => {
                 const parts: OperandDirective = @bitCast(characteristic);
                 const operation: printer.Operation = @fromBackingInt(parts.code);
@@ -248,6 +257,7 @@ test "translating to code A and back" {
         .{ .comp, &.{ " CMP2   255", " CDB      6", " TRR1     5 S" } },
         .{ .trad, &.{ " GMID", " CATPS01", " CAM  04", " TIPN", " MVM", " RCL", " FIN" } },
         .{ .tamb, &.{ " DAO  14832", " DAO    100 S", " TTR      5" } },
+        .{ .pupi, &.{ " LIR      5", " LIRN     2", " LIRB   100 S", " TAP     18", " TAPN     2", " TAPB     1", " VOY     23", " COM" } },
         .{ .impr, &.{ " SDF     12", " IMP    100 S", " DMI", " DMF" } },
         .{ .deru, &.{ " ECR      5", " LAV    100 S", " MAI     48", " TRA", " SAU", " ECM" } },
     };

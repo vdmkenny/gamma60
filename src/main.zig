@@ -10,13 +10,14 @@ const assembler = gamma60.assembler;
 const listing = gamma60.listing;
 const Machine = gamma60.machine.Machine;
 
-const Command = enum { run, list, bibliography, register, help };
+const Command = enum { run, list, punch, bibliography, register, help };
 
 const usage =
     \\Usage: gamma60 <command> [options]
     \\
     \\  run <program>    translate a code B program and run it
     \\  list <program>   show the code A words of a code B program
+    \\  punch <program>  print a code B program as a paper tape for examples/loader.g60
     \\  bibliography     print the sources the emulator is built from
     \\  register         print the contradictions, inferences and unknowns
     \\  help             print this text
@@ -32,6 +33,7 @@ const run_parameters = clap.parseParamsComptime(
     \\-l, --limit <ms>       Stop after this much machine time. [default: 60000]
     \\-t, --trace            Print each instruction and each finished directive.
     \\-o, --paper <path>     Write what is printed to this file instead of the terminal.
+    \\-r, --reader <path>    Answer for the operator with this text, one order a line.
     \\-T, --tape <mounting>... Put a tape file on a drive, as in 5=stock.tap. Repeatable.
     \\-p, --protect <drive>... Forbid recording on this drive. Repeatable.
     \\-d, --dump <address>... Print the word at this address at the end. Repeatable.
@@ -50,7 +52,7 @@ const parsers = .{
 
 pub fn main(init: std.process.Init) !void {
     var buffer: [4096]u8 = undefined;
-    var stdout: Io.File.Writer = .init(.stdout(), init.io, &buffer);
+    var stdout: Io.File.Writer = .initStreaming(.stdout(), init.io, &buffer);
     const writer = &stdout.interface;
 
     var arguments = try init.minimal.args.iterateAllocator(init.arena.allocator());
@@ -70,6 +72,7 @@ pub fn main(init: std.process.Init) !void {
     switch (parsed.positionals[0] orelse .help) {
         .run => try runProgram(init, writer, &arguments),
         .list => try listProgram(init, writer, arguments.next() orelse fatal("list needs a program", .{})),
+        .punch => try punchProgram(init, writer, arguments.next() orelse fatal("punch needs a program", .{})),
         .bibliography => try gamma60.evidence.writeBibliography(writer),
         .register => try gamma60.evidence.writeRegister(writer),
         .help => {
@@ -95,6 +98,10 @@ fn runProgram(init: std.process.Init, writer: *Io.Writer, arguments: *std.proces
     var machine: Machine = try .init(init.gpa, config);
     defer machine.deinit();
     try command_line.mountTapes(init.gpa, init.io, &machine, parsed.args.tape, parsed.args.protect);
+    if (parsed.args.reader) |path| {
+        try command_line.loadReader(init.gpa, init.io, &machine, path);
+        machine.desk().?.reader_on = true;
+    }
     var tracer: Tracer = .{ .writer = writer };
     if (parsed.args.trace != 0) machine.observer = tracer.observer();
 
@@ -116,6 +123,10 @@ fn runProgram(init: std.process.Init, writer: *Io.Writer, arguments: *std.proces
         },
         machine.now / std.time.ns_per_us,
     });
+    if (machine.desk()) |desk| {
+        try desk.log.writeText(writer);
+        if (desk.awaitsOperator()) try writer.writeAll("The desk waits for an order\n");
+    }
     try showPaper(init.io, writer, &machine, parsed.args.paper);
     for (&machine.drives.drives, 1..) |*drive, number| {
         if (drive.lamp != .off) try writer.print("Drive {d} calls the operator ({t} lamp)\n", .{ number, drive.lamp });
@@ -151,6 +162,12 @@ fn listProgram(init: std.process.Init, writer: *Io.Writer, path: []const u8) !vo
         try writer.print("{d:>5}  {f}  {f}\n", .{ program.origin + line, word, listed });
         context = listing.elementAfter(word) orelse context;
     }
+}
+
+fn punchProgram(init: std.process.Init, writer: *Io.Writer, path: []const u8) !void {
+    const program = command_line.readProgram(init.arena.allocator(), init.io, path);
+    for (program.words) |word| try writer.print("{f}\n", .{word});
+    try writer.writeByte('\n');
 }
 
 const Tracer = struct {

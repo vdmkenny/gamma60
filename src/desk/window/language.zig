@@ -6,6 +6,7 @@ const std = @import("std");
 const gamma60 = @import("gamma60");
 const Kind = gamma60.element.Kind;
 const Machine = gamma60.machine.Machine;
+const Code = gamma60.desk.Code;
 
 pub const Language = enum {
     en,
@@ -36,6 +37,9 @@ pub const Fault = enum {
     request,
     busy,
     other,
+
+    /// The checkers that have a lamp.
+    pub const checked = [_]Fault{ .check_digit, .address, .code, .element, .directive, .request, .busy };
 
     pub fn of(err: Machine.Error) Fault {
         return switch (err) {
@@ -78,6 +82,19 @@ pub const Hint = enum {
     drive,
     speed,
     language,
+    power,
+    supplies,
+    clock,
+    switch_off,
+    checks,
+    registers,
+    typewriter,
+    punch,
+    reader,
+    transfer,
+    programme_lamps,
+    intervention,
+    switches,
 };
 
 fn PerValue(comptime Enum: type) type {
@@ -97,6 +114,7 @@ pub const Text = struct {
     incident: []const u8,
     at: []const u8,
     nothing_left: []const u8,
+    start_again: []const u8,
     waits_printer: []const u8,
     waits_drive: []const u8,
     refused_read: []const u8,
@@ -107,6 +125,16 @@ pub const Text = struct {
     at_address: []const u8,
     at_instruction: []const u8,
     faults: PerValue(Fault),
+    waiting: []const u8,
+    waits_typewriter: []const u8,
+    off: []const u8,
+    needs_supplies: []const u8,
+    needs_clock: []const u8,
+    needs_programme: []const u8,
+    power: []const u8,
+    supplies: []const u8,
+    clock: []const u8,
+    switch_off: []const u8,
 
     // Plates.
     program: []const u8,
@@ -135,6 +163,23 @@ pub const Text = struct {
     return_address: []const u8,
     recall: []const u8,
     nobody: []const u8,
+    checks: []const u8,
+    checkers: PerValue(Fault),
+    unit_incident: []const u8,
+    registers: []const u8,
+    next_instruction: []const u8,
+    register: []const u8,
+    typewriter: []const u8,
+    no_typewriter: []const u8,
+    /// What an order may be written in, after the number of characters.
+    order: PerValue(Code),
+    punch: []const u8,
+    reader: []const u8,
+    transfer: []const u8,
+    programme_lamps: []const u8,
+    intervention: []const u8,
+    switches: []const u8,
+    tape_state: []const u8,
     tape_drives: []const u8,
     no_tapes: []const u8,
     speed: []const u8,

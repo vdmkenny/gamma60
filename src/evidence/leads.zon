@@ -1,0 +1,51 @@
+.{
+    .{
+        .title = "A Description of the Bull GAMMA 60 (revised)",
+        .authors = "W. R. Elmendorf",
+        .year = "22 January 1959",
+        .published = "IBM, 24 pages",
+        .location = "Computer History Museum, catalogue 102660067, not online. Not in the museum in Namur's list of sources",
+    },
+    .{
+        .title = "Sur certains aspects de la conception logique du Gamma 60",
+        .authors = "J. Bosset",
+        .year = "June 1959",
+        .published = "Proceedings ICIP, pp. 348-353",
+        .location = "Named in the bibliography of *L'aventure Gamma 60*",
+    },
+    .{
+        .title = "Le Gamma 60 Bull",
+        .authors = "Lucien Duverger, head of Bull's training school",
+        .year = "January-February 1958",
+        .published = "Revue de l'Automatisme, 12 pages",
+        .location = "Named in the bibliography of *L'aventure Gamma 60*",
+    },
+    .{
+        .title = "Logique et fonctionnement du Gamma 60",
+        .authors = "Lucien Duverger",
+        .year = "1961",
+        .published = "Revue Générale des Chemins de Fer",
+        .location = "Named in the bibliography of *L'aventure Gamma 60*",
+    },
+    .{
+        .title = "France's Gamma 60, a Step Forward in Data Processing?",
+        .authors = "Unknown",
+        .year = "May-June 1958",
+        .published = "Datamation",
+        .location = "Named in the bibliography of *L'aventure Gamma 60*. The issue is missing from Bitsavers",
+    },
+    .{
+        .title = "À propos d'un langage universel",
+        .authors = "J. Poyen and B. Vauquois",
+        .year = "June 1959",
+        .published = "International Conference on Information Processing, UNESCO, Journal du Congrès, no. 5",
+        .location = "Named by Mounier-Kuhn, *Algol in France*, 2011, with the address unesdoc.unesco.org/images/0015/001537/153718fb.pdf. By the author of AP3, the Gamma 60's scientific language",
+    },
+    .{
+        .title = "Cours de programmation Algol, Gamma 60 and RCA 301",
+        .authors = "Compagnie des Machines Bull, programming school",
+        .year = "1963",
+        .published = "Course, 114 pages",
+        .location = "Named by Mounier-Kuhn, *Algol in France*, 2011",
+    },
+}

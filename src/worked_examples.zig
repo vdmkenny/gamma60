@@ -372,6 +372,19 @@ fn writeRun(rig: *Rig, origin: Address) !void {
     for (0..run_length) |index| try rig.machine.core.write(origin + @as(Address, @intCast(index)), .fromInt(@intCast(index + 1)));
 }
 
+test "a relative address holds its instruction for one cycle [patent_1959 description]" {
+    var durations: [2]u64 = undefined;
+    for (&durations, [_][]const u8{ "13 ", "13R" }) |*duration, address| {
+        var rig: Rig = try .init();
+        defer rig.deinit();
+        var buffer: [64]u8 = undefined;
+        try rig.load(try std.fmt.bufPrint(&buffer, ".origin 10\nCOMP\n\n   G0    {s}\nSTOP", .{address}));
+        try rig.run(10);
+        duration.* = rig.machine.now;
+    }
+    try testing.expectEqual(durations[0] + timing.cycle, durations[1]);
+}
+
 test "a two-way comparison takes 5 + 5 cycles a word [cours p.78]" {
     var rig: Rig = try .init();
     defer rig.deinit();

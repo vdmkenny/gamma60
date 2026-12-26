@@ -56,7 +56,56 @@ Philippe Dreyfus. *System design of the Gamma 60*. Proceedings of the Western Jo
 Office of Naval Research. *Digital Computer Newsletter, article on the Gamma 60*. Digital Computer Newsletter. 1958.
 
 - Where: http://www.columbia.edu/cu/computinghistory/navynewsletter1958.pdf
-- Weight: Contemporary, second-hand. The only source that prints a full order of priority; consistent with the course and the 1961 manual.
+- Weight: Contemporary, second-hand. The only source that prints a full order of priority; consistent with the course and the 1961 manual. Not in the museum's list of sources.
+
+## `adp_1957`
+
+Cudahy Publishing Company. *ADP Equipment Reports, 4E 151.1, Gamma 60, advance report*. Loose-leaf reports, 4 pages on the Gamma 60. November 1957.
+
+- Where: https://archive.org/details/adp_equipment_reports_nov57. Not in the museum's list of sources
+- Weight: Contemporary, second-hand and incomplete by its own account. Its 11 us access agrees with the course. Its 400 machines installed cannot be right. It has nothing on the desk. Not used as evidence.
+
+## `patent_1957_transfers`
+
+Compagnie des Machines Bull. *Elektronische Maschine zur Informationsverarbeitung, DE 1152837*. German patent specification; French original FR 1180399 with addition FR 72485. priority 31 July 1957, published 1963.
+
+- Where: https://patents.google.com/patent/DE1152837B/en. Not in the museum's list of sources
+- Weight: Primary, on the design of the Data Distributor and its priority circuits. Describes an example, not the delivered machine, and does not name the Gamma 60. Read through a scan's text layer and machine translation.
+
+## `patent_1957_lengths`
+
+Compagnie des Machines Bull. *Anordnung zum Steuern von Informationsübermittlungen, DE 1119563*. German patent specification; French original FR 1180400. priority 31 July 1957, published 1961.
+
+- Where: https://patents.google.com/patent/DE1119563B/en. Not in the museum's list of sources
+- Weight: Primary, on addresses and lengths that step with each word. Same reservations as DE 1152837.
+
+## `patent_1957_chains`
+
+Compagnie des Machines Bull. *Anordnung zum Steuern von Befehlsübermittlungen in datenverarbeitenden Maschinen, DE 1124272*. German patent specification; French original FR 1184076, British version GB 891935. priority 8 October 1957, published 1962.
+
+- Where: https://patents.google.com/patent/DE1124272B/en. Not in the museum's list of sources
+- Weight: Primary, and the fullest account of the recall chains: registers A, B and C, and the worked case of four sequences waiting for one element. Same reservations as DE 1152837.
+
+## `patent_1959`
+
+Compagnie des Machines Bull. *Steueranordnung in Informationsbehandlungsanlagen, DE 1192857*. German patent specification; French original FR 1232587, British version GB 932291. priority 24 June 1959, published 1965.
+
+- Where: https://patents.google.com/patent/DE1192857B/en. Not in the museum's list of sources
+- Weight: Primary, on the central unit clock pulse by clock pulse. Its 10 us cycle, 24-bit catena, 32,768 addresses, 128 address lines and register names MAQ and MAP are those of the delivered machine, which it does not name. Read through a scan's text layer and machine translation.
+
+## `computers_automation_1960`
+
+Computers and Automation. *Survey of European computers, entry "Bull: Gamma 60"*. Computers and Automation, vol. 9, no. 2, pp. 24-25. February 1960.
+
+- Where: http://bitsavers.org/magazines/Computers_And_Automation/196002.pdf. Not in the museum's list of sources
+- Weight: Contemporary, second-hand. Its 10 us access and arithmetic times agree with the 1961 manual. Gives paper tape speeds: 200 characters a second read, 25 punched.
+
+## `revue_bull_1962`
+
+Compagnie des Machines Bull. *Le Gamma 60, groupe d'information électronique à grande puissance*. Revue Bull, retyped. 1962.
+
+- Where: http://www.feb-patrimoine.com/projet/gamma60/le_gamma_60_bull.htm
+- Weight: By the maker, after the machine entered service, but for customers. Agrees with the 1961 manual on times. Mentions a printer of 1,000 lines a minute and paper tape read at 300 or 800 characters a second.
 
 ## `photographs`
 
@@ -77,7 +126,7 @@ M. Bataille. *The Gamma 60: The Computer that was Ahead of its Time*. Honeywell 
 André Maitre. *Histoire du Gamma 60*. Fédération des Équipes Bull. 1995-1997.
 
 - Where: http://www.feb-patrimoine.com/projet/gamma60/histoire_du_gamma_60_logiciel_maitre.htm and histoire_du_gamma_60.htm
-- Weight: Recollection by a Gamma 60 programmer, 35 years later. Used for software and to support, never to overrule, a period document.
+- Weight: Recollection by a Gamma 60 programmer, 35 years later. Used for software, for the parts of the desk, and to support, never to overrule, a period document.
 
 ## `tumlin`
 
@@ -99,3 +148,15 @@ G. Natan. *L'ordinateur BULL Gamma 60*. NAM-IP/Infos 2018/1 to 2018/3. 2018.
 
 - Where: http://pionnier.nam-ip.be/NAM-ip-Info201802-Pres1.html, over http only
 - Weight: Written 55 years later by a Bull employee who says he never worked on the machine. Its code B listing names no origin and is not used. Its colour photograph of a desk is direct evidence.
+
+## Not read yet
+
+Generated from `src/evidence/leads.zon`. Nothing in the emulator rests on these.
+
+- W. R. Elmendorf. *A Description of the Bull GAMMA 60 (revised)*. IBM, 24 pages, 22 January 1959. Computer History Museum, catalogue 102660067, not online. Not in the museum in Namur's list of sources.
+- J. Bosset. *Sur certains aspects de la conception logique du Gamma 60*. Proceedings ICIP, pp. 348-353, June 1959. Named in the bibliography of *L'aventure Gamma 60*.
+- Lucien Duverger, head of Bull's training school. *Le Gamma 60 Bull*. Revue de l'Automatisme, 12 pages, January-February 1958. Named in the bibliography of *L'aventure Gamma 60*.
+- Lucien Duverger. *Logique et fonctionnement du Gamma 60*. Revue Générale des Chemins de Fer, 1961. Named in the bibliography of *L'aventure Gamma 60*.
+- Unknown. *France's Gamma 60, a Step Forward in Data Processing?*. Datamation, May-June 1958. Named in the bibliography of *L'aventure Gamma 60*. The issue is missing from Bitsavers.
+- J. Poyen and B. Vauquois. *À propos d'un langage universel*. International Conference on Information Processing, UNESCO, Journal du Congrès, no. 5, June 1959. Named by Mounier-Kuhn, *Algol in France*, 2011, with the address unesdoc.unesco.org/images/0015/001537/153718fb.pdf. By the author of AP3, the Gamma 60's scientific language.
+- Compagnie des Machines Bull, programming school. *Cours de programmation Algol, Gamma 60 and RCA 301*. Course, 114 pages, 1963. Named by Mounier-Kuhn, *Algol in France*, 2011.

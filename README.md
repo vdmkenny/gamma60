@@ -33,12 +33,51 @@ comparator, and prints them again.
 
 The operator's desk in a window, in the style of the real ones. Press START to run,
 or STEP for one instruction at a time (Space and S on the keyboard). On the left is
-the programme as it stands in core, in the middle the printer's paper, on the right
-what each unit is doing and when it worked. Below, core can be read and changed. Point
-at anything and the line at the bottom says what it is.
+the programme as it stands in core, and a lamp for each check that can stop the
+machine. In the middle are the printer's paper, the typewriter, and eight lamps for each
+of eight programmes. On the right is what each unit is doing, when it worked, and its
+address registers. Below, core and those registers can be read and changed while the
+machine is stopped, and there are six switches that a programme can test. Point at
+anything and the line at the bottom says what it is.
+
+INTERVENTION starts a programme at the address on the keys, also while another one runs.
+`examples/lamps.g60` shows the lamps, and goes round while switch 1 is set.
 
 To stop at a certain place, press its line in the programme and choose KEYED ADDRESS.
 What is Bull's and what is ours is under `desk-appearance` in the register.
+
+### The typewriter and paper tape
+
+    zig-out/bin/gamma60-desk examples/addition.g60
+
+A programme can type to the operator and read what the operator types. While it waits
+for an order, a green lamp shows how much it wants, and the keyboard types: end the
+order with RETURN. At other times press the paper to type.
+
+PUNCH records every line on paper tape. PUNCHED TO READER puts that tape in the
+reader, where READER lets it answer in your place, so orders can be prepared before a
+run. `--reader FILE` loads a text file as a tape, and `--punch FILE` keeps what was
+punched. Without the desk, `gamma60 run --reader FILE` answers a programme too.
+
+### Starting from nothing
+
+    gamma60 punch examples/addition.g60 > addition.tape
+    zig-out/bin/gamma60-desk --reader addition.tape
+
+Without a programme the machine is switched off and empty. It starts as the prototype
+did in 1960: with a small programme, set on the keys, that reads a larger one from the
+desk's paper tape.
+
+1. Press SUPPLIES, then CLOCK.
+2. Set each address and word of `gamma60 list examples/loader.g60` on the keys under
+   CORE, and press WRITE. The list gives words in octal, one digit for each group of
+   three keys. Word 1 is blank and can be left out.
+3. Press READER, set address 0 and press INTERVENTION.
+
+The tape comes in at 10 characters a second, so this one takes 41 seconds. It then
+starts by itself.
+
+### Languages
 
 It speaks English and French (`--language fr`, or the buttons at the bottom right).
 The texts are in `src/desk/window/text/`; to add a language, copy one, translate it
@@ -85,8 +124,8 @@ shutting the drive's door, which lets waiting work go on.
 | Printer, on the desk and as text | done; one paper drive |
 | Magnetic tape: selectors as double elements, continuous running, 48 drives, tape files | done |
 | Code B assembler and lister | done for the units above |
-| Desk: lamps, keys, step modes, faults | done; the operator cannot type orders yet |
-| Cards, paper tape | not started |
+| Desk: lamps, keys, switches, step modes, registers, switching on, operator's intervention, typewriter with paper tape | done; its directives are ours, as no source prints them |
+| Cards, paper tape units | not started |
 
 Bull's worked examples run as tests in `src/worked_examples.zig`: plates 2 to 5
 register by register, and the printed times of the logic unit and comparator, and the course's program for
@@ -108,7 +147,7 @@ was given, are in [docs/BIBLIOGRAPHY.md](docs/BIBLIOGRAPHY.md).
     src/word/       the 24-bit word, decimal numbers, instruction layouts
     src/central/    core store, the two distributors, recall chains, events
     src/units/      one file per unit, and port.zig, the interface they share
-    src/media/      tapes and their files
+    src/media/      tapes and their files, paper, paper tape
     src/code_b/     assembler and lister
     src/desk/       what the operator can do, and the window that shows it
     src/evidence/   bibliography and register, as data

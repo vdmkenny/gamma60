@@ -6,8 +6,11 @@
 
 pub const catena = @import("word/catena.zig");
 pub const paper = @import("media/paper.zig");
+pub const paper_tape = @import("media/paper_tape.zig");
+pub const typescript = @import("media/typescript.zig");
 pub const tape = @import("media/tape.zig");
 pub const port = @import("units/port.zig");
+pub const desk = @import("units/desk.zig");
 pub const printer = @import("units/printer.zig");
 pub const tape_drive = @import("units/tape_drive.zig");
 pub const tape_file = @import("media/tape_file.zig");
@@ -26,6 +29,8 @@ pub const evidence = @import("evidence/evidence.zig");
 
 test {
     _ = catena;
+    _ = paper_tape;
+    _ = desk;
     _ = character;
     _ = card;
     _ = @import("units/cliche.zig");

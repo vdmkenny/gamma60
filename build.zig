@@ -50,14 +50,14 @@ pub fn build(b: *std.Build) void {
 
     // 3 at 12.50, 10 at 0.99 and 1 at 149.00: exponent 48, mantissa 0000019640.
     expectRun(b, test_step, emulator, "examples/invoice.g60", &.{ "1023", "1024" },
-        \\At rest at 20770 us
+        \\At rest at 20780 us
         \\ 1023  22000000  |R   |
         \\ 1024  00313100  | YY |
         \\
     );
     // 12 at 149.95.
     expectRun(b, test_step, emulator, "examples/invoice_line.g60", &.{ "2000", "2002", "2003", "2008", "2009", "2010" },
-        \\At rest at 1940 us
+        \\At rest at 1990 us
         \\ 2000  22172514  |ROUL|
         \\ 2002  24004342  |T 32|
         \\ 2003  00004142  |  12|
@@ -79,6 +79,42 @@ pub fn build(b: *std.Build) void {
         \\The printer calls the operator (green lamp)
         \\
     );
+
+    expectRun(b, test_step, emulator, "examples/lamps.g60", &.{},
+        \\At rest at 2401100 us
+        \\LAMPE 1
+        \\LAMPE 2
+        \\LAMPE 3
+        \\
+    );
+    const punched = b.addRunArtifact(emulator);
+    punched.addArg("punch");
+    punched.addFileArg(b.path("examples/addition.g60"));
+    const brought_in = b.addRunArtifact(emulator);
+    brought_in.addArgs(&.{ "run", "--reader" });
+    brought_in.addFileArg(punched.captureStdOut(.{}));
+    brought_in.addFileArg(b.path("examples/loader.g60"));
+    brought_in.addCheck(.{ .expect_stdout_match = "PRIX EN CENTIMES :\nThe desk waits for an order\n" });
+    test_step.dependOn(&brought_in.step);
+
+    const answered = b.addRunArtifact(emulator);
+    answered.addArgs(&.{ "run", "--reader" });
+    answered.addFileArg(b.path("examples/prices.txt"));
+    answered.addFileArg(b.path("examples/addition.g60"));
+    answered.expectStdOutEqual(
+        \\At rest at 11904620 us
+        \\PRIX EN CENTIMES :
+        \\12500
+        \\PRIX EN CENTIMES :
+        \\35
+        \\PRIX EN CENTIMES :
+        \\8250
+        \\PRIX EN CENTIMES :
+        \\
+        \\TOTAL FRANCS    *207,85
+        \\
+    );
+    test_step.dependOn(&answered.step);
 
     const checker = b.addExecutable(.{
         .name = "check_citations",
