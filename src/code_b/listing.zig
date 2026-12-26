@@ -14,7 +14,7 @@ const digit = sheet_module.digit;
 
 /// The family that a cut calls, which gives the directives after it their meaning.
 pub fn elementAfter(word: Catena) ?Kind {
-    const decoded = Instruction.decode(word) catch return null;
+    const decoded = Instruction.decode(word);
     if (decoded != .cut) return null;
     const called = calledElement(decoded.cut) orelse return null;
     return called.kind;
@@ -45,7 +45,7 @@ pub const Listed = struct {
 
     fn translate(self: Listed) NotExpressible!Sheet {
         if (self.word.isBlank()) return .{};
-        switch (Instruction.decode(self.word) catch return error.NotExpressible) {
+        switch (Instruction.decode(self.word)) {
             .branch => |branch| return Sheet.named(conditionName(branch.condition)).withOperand(branch.operand, self.line),
             .central => |central| {
                 const sheet: Sheet = try .of(central.operation);
@@ -60,7 +60,7 @@ pub const Listed = struct {
                 return sheet.withOperand(register.operand, self.line);
             },
             .cut => |cut| return self.translateCut(cut),
-            .directive => |directive| return (self.element orelse return error.NotExpressible).list(directive.characteristic, self.line),
+            .directive => |directive| return (self.element orelse return error.NotExpressible).list(directive, self.line),
         }
     }
 
@@ -130,5 +130,21 @@ test "translating to code A and back" {
             const word = try translator.translate(.init(sheet));
             try std.testing.expectFmt(sheet, "{f}", .{Listed{ .word = word, .line = line, .element = element }});
         }
+    }
+}
+
+test "one unit has directives with an operand and without [cours p.146-147]" {
+    const Case = struct { Kind, []const u8, bool };
+    const cases = [_]Case{
+        .{ .deru, " LAV      5", true },  .{ .deru, " TRA", false },
+        .{ .impr, " IMP      1", true },  .{ .impr, " DMI", false },
+        .{ .arit, " ADDN 0 012", false }, .{ .tamb, " TTR      5", true },
+    };
+    for (cases) |case| {
+        const kind, const text, const has_operand = case;
+        var directive = try kind.assemble(&.init(text));
+        try std.testing.expectEqual(has_operand, directive.has_operand);
+        directive.has_operand = !has_operand;
+        try std.testing.expectError(error.NotExpressible, kind.list(directive, 0));
     }
 }

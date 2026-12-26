@@ -75,7 +75,7 @@ pub const Machine = struct {
     elements: [element.max_elements]?Element = @splat(null),
     /// Numbers of the elements present, in the order of the configuration.
     installed: std.ArrayList(element.Number) = .empty,
-    presence: [element.max_elements]program.Presence = @splat(.absent),
+    present: element.Set = .empty,
     registers: data.RegisterMatrix = @splat(@splat(0)),
     distributor: data.DataDistributor = .{},
     program_distributor: ProgramDistributor = .{},
@@ -144,7 +144,7 @@ pub const Machine = struct {
         self.units.appendAssumeCapacity(try .init(entry.kind, .{ .gpa = self.gpa, .index = entry.index, .drives = self.drives }));
         for (0..entry.kind.sides()) |side| {
             const number = try entry.kind.unitNumber(entry.index, @intCast(side));
-            self.presence[number] = self.units.items[unit].presence();
+            self.present.set(number);
         }
     }
 
@@ -375,7 +375,7 @@ pub const Machine = struct {
     fn transact(self: *Machine) Error!void {
         var attempt = self.program_distributor;
         const around: ProgramDistributor.Surroundings = .{
-            .elements = &self.presence,
+            .elements = &self.present,
             .registers = &self.registers[attempt.serving],
         };
         var origin = attempt.current;
@@ -506,7 +506,7 @@ fn randomWord(random: std.Random) Catena {
             .register = random.int(u2),
             .operation = random.enumValue(instruction.AddressOperation),
         } },
-        .directive => .{ .directive = .{ .characteristic = random.int(u20) } },
+        .directive => .{ .directive = .{ .characteristic = random.int(u20), .has_operand = random.boolean() } },
     };
     return word.encode();
 }

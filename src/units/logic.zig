@@ -9,7 +9,6 @@ const Catena = catena.Catena;
 const comparison = @import("../word/comparison.zig");
 const data = @import("../central/data_distributor.zig");
 const timing = @import("../central/timing.zig");
-const Presence = @import("../central/program_distributor.zig").Presence;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
@@ -74,10 +73,13 @@ const directives = struct {
         sheet.variable[4] = sheet_module.selectorLetter(directive.selector, own_register);
         return sheet;
     }
+
+    pub fn hasOperand(_: u20) bool {
+        return false;
+    }
 };
 
 pub const Logic = struct {
-    pub const presence: Presence = .takes_none;
     pub const code_b = directives;
 
     k: u24 = 0,

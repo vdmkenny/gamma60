@@ -163,6 +163,11 @@ pub fn OperandForm(comptime Operation: type) type {
             return if (takesOperand(operation)) sheet.withOperand(directive.operand, line) else sheet;
         }
 
+        pub fn hasOperand(characteristic: u20) bool {
+            const directive: OperandDirective = @bitCast(characteristic);
+            return takesOperand(@fromBackingInt(directive.code));
+        }
+
         fn takesOperand(operation: Operation) bool {
             return !@hasDecl(Operation, "takesOperand") or operation.takesOperand();
         }

@@ -78,6 +78,14 @@
         },
     },
     .{
+        .id = "directive-prefix",
+        .subject = "first four bits of an element directive in code A",
+        .basis = .contradiction,
+        .choice = "1111 when it has an operand, 1110 when it has none.",
+        .reason = "The drawings on page 41 of the course print 1111 for both. The errata on its last page correct the second to 1110. One element can have both kinds: a tape selector's preparatory directives name a drive, and those that run the tape have no operand.",
+        .citations = .{.{ .source = .cours, .pages = "p.41, p.146-147, p.162 (errata)" }},
+    },
+    .{
         .id = "join-count",
         .subject = "where code B writes the number of extra calls of a join",
         .basis = .contradiction,

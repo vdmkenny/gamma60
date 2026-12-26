@@ -8,7 +8,6 @@ const OperandDirective = @import("../word/instruction.zig").OperandDirective;
 const paper_module = @import("../media/paper.zig");
 const Paper = paper_module.Paper;
 const Time = @import("../central/timing.zig").Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const OperandForm = @import("../code_b/sheet.zig").OperandForm;
 const OperatorCall = @import("operator_call.zig").OperatorCall;
 const port_module = @import("port.zig");
@@ -56,7 +55,6 @@ const mark = struct {
 };
 
 pub const Printer = struct {
-    pub const presence: Presence = .takes_operand;
     pub const code_b = OperandForm(Operation);
 
     gpa: std.mem.Allocator,

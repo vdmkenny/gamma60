@@ -4,8 +4,8 @@
 //! A unit is a struct with these declarations. It knows only `port.zig`, what it
 //! holds, and the programming sheet.
 //!
-//!     presence         whether its directives carry an operand
-//!     code_b           `assemble` and `list`, its directives in code B
+//!     code_b           `assemble` and `list`, its directives in code B, and
+//!                      `hasOperand`, whether a directive carries an operand
 //!     handle           answers an input with orders
 //!
 //! and, if it needs them:
@@ -18,7 +18,7 @@
 const std = @import("std");
 const Address = @import("../word/catena.zig").Address;
 const Number = @import("../central/element.zig").Number;
-const Presence = @import("../central/program_distributor.zig").Presence;
+const Directive = @import("../word/instruction.zig").Directive;
 const Rank = @import("../central/data_distributor.zig").Rank;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
@@ -132,16 +132,25 @@ pub const Kind = enum {
         return if (identityOf(wanted)) |identity| identity.kind else null;
     }
 
-    pub fn assemble(self: Kind, sheet: *const Sheet) sheet_module.Error!u20 {
-        return switch (self) {
-            inline else => |kind| Device(kind).code_b.assemble(sheet),
-        };
+    pub fn assemble(self: Kind, sheet: *const Sheet) sheet_module.Error!Directive {
+        switch (self) {
+            inline else => |kind| {
+                const code_b = Device(kind).code_b;
+                const characteristic = try code_b.assemble(sheet);
+                return .{ .characteristic = characteristic, .has_operand = code_b.hasOperand(characteristic) };
+            },
+        }
     }
 
-    pub fn list(self: Kind, characteristic: u20, line: Address) sheet_module.NotExpressible!Sheet {
-        return switch (self) {
-            inline else => |kind| Device(kind).code_b.list(characteristic, line),
-        };
+    pub fn list(self: Kind, directive: Directive, line: Address) sheet_module.NotExpressible!Sheet {
+        switch (self) {
+            inline else => |kind| {
+                const code_b = Device(kind).code_b;
+                const sheet = try code_b.list(directive.characteristic, line);
+                if (directive.has_operand != code_b.hasOperand(directive.characteristic)) return error.NotExpressible;
+                return sheet;
+            },
+        }
     }
 };
 
@@ -184,12 +193,6 @@ pub const Unit = union(Kind) {
         switch (self.*) {
             inline else => |*unit| try unit.handle(input, port),
         }
-    }
-
-    pub fn presence(self: Unit) Presence {
-        return switch (self) {
-            inline else => |unit| @TypeOf(unit).presence,
-        };
     }
 
     /// The unit itself, if it is of this type.

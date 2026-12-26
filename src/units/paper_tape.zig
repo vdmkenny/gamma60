@@ -9,7 +9,6 @@ const punched_tape = @import("../media/punched_tape.zig");
 const PunchedTape = punched_tape.PunchedTape;
 const Row = punched_tape.Row;
 const Time = @import("../central/timing.zig").Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const OperandForm = @import("../code_b/sheet.zig").OperandForm;
 const OperatorCall = @import("operator_call.zig").OperatorCall;
 const port_module = @import("port.zig");
@@ -70,7 +69,6 @@ fn receive(unit: anytype, operation: anytype, words: u15, port: *Port) void {
 }
 
 pub const Reader = struct {
-    pub const presence: Presence = .takes_operand;
     pub const code_b = OperandForm(ReaderOperation);
 
     gpa: std.mem.Allocator,
@@ -181,7 +179,6 @@ pub const Reader = struct {
 };
 
 pub const Punch = struct {
-    pub const presence: Presence = .takes_operand;
     pub const code_b = OperandForm(PunchOperation);
 
     gpa: std.mem.Allocator,

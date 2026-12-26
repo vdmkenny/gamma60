@@ -413,7 +413,7 @@ test "a forced word is stored, and a fault is kept for the lamps" {
     try bench.init();
     defer bench.deinit();
     bench.control.keyed_address = 102;
-    bench.control.keyed_word = .fromInt(0xE00000);
+    bench.control.keyed_word = .fromInt(0xBE0000);
     try bench.control.force();
     try bench.control.run();
     try bench.control.play(std.time.ns_per_s);

@@ -10,7 +10,6 @@ const decimal = @import("../word/decimal.zig");
 const Number = decimal.Number;
 const timing = @import("../central/timing.zig");
 const Time = timing.Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
@@ -177,10 +176,13 @@ const directives = struct {
         if (uses.result) sheet.variable[4] = sheet_module.selectorLetter(directive.result, own_register);
         return sheet;
     }
+
+    pub fn hasOperand(_: u20) bool {
+        return false;
+    }
 };
 
 pub const Arithmetic = struct {
-    pub const presence: Presence = .takes_none;
     pub const code_b = directives;
 
     accumulator: Accumulator = .{},

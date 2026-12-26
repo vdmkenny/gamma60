@@ -14,7 +14,6 @@ const PaperTape = @import("../media/paper_tape.zig").PaperTape;
 const typescript = @import("../media/typescript.zig");
 const Author = typescript.Author;
 const Time = @import("../central/timing.zig").Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const OperandForm = @import("../code_b/sheet.zig").OperandForm;
 const port_module = @import("port.zig");
 const Port = port_module.Port;
@@ -96,7 +95,6 @@ const mark = struct {
 };
 
 pub const Desk = struct {
-    pub const presence: Presence = .takes_operand;
     pub const code_b = OperandForm(Operation);
 
     gpa: std.mem.Allocator,

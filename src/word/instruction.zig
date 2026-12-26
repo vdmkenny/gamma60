@@ -120,10 +120,13 @@ pub const RegisterInstruction = packed struct(u24) {
 };
 
 /// An order for the element itself. Only the element knows what the 20 bits
-/// mean; some elements use the lower 17 as an operand.
+/// mean.
 pub const Directive = packed struct(u24) {
     characteristic: u20,
-    family: u4 = 0b1111,
+    /// Whether the lower 17 bits are an operand [cours p.41, p.162]
+    /// (`directive-prefix`).
+    has_operand: bool,
+    family: u3 = 0b111,
 };
 
 /// The 20 bits of a directive that carries an operand. An element has at most
@@ -146,15 +149,14 @@ pub const Instruction = union(enum) {
     register: RegisterInstruction,
     directive: Directive,
 
-    pub fn decode(word: Catena) error{UnassignedCode}!Instruction {
+    pub fn decode(word: Catena) Instruction {
         const family: u4 = @truncate(word.toInt() >> 20);
         return switch (family) {
             0b0000...0b0011 => .{ .branch = @bitCast(word) },
             0b0100...0b0111 => .{ .cut = @bitCast(word) },
             0b1000...0b1011 => .{ .central = @bitCast(word) },
             0b1100, 0b1101 => .{ .register = @bitCast(word) },
-            0b1110 => error.UnassignedCode,
-            0b1111 => .{ .directive = @bitCast(word) },
+            0b1110, 0b1111 => .{ .directive = @bitCast(word) },
         };
     }
 
@@ -167,14 +169,22 @@ pub const Instruction = union(enum) {
 
 test "the printed branch pattern [cours p.45]" {
     const word: Catena = .fromInt(0b00_11111_1_0_000000000001010);
-    const branch = (try Instruction.decode(word)).branch;
+    const branch = Instruction.decode(word).branch;
     try std.testing.expectEqual(Condition.always, branch.condition);
     try std.testing.expectEqual(536, branch.operand.located(526));
     try std.testing.expectEqual(word, (Instruction{ .branch = branch }).encode());
 }
 
+test "a directive's prefix tells whether it has an operand [cours p.41, p.162]" {
+    const with: Instruction = .{ .directive = .{ .characteristic = 5, .has_operand = true } };
+    const without: Instruction = .{ .directive = .{ .characteristic = 5, .has_operand = false } };
+    try std.testing.expectEqual(0b1111 << 20 | 5, with.encode().toInt());
+    try std.testing.expectEqual(0b1110 << 20 | 5, without.encode().toInt());
+    try std.testing.expectEqual(without, Instruction.decode(without.encode()));
+}
+
 test "a blank word is a branch that is never taken [cours p.42]" {
-    const branch = (try Instruction.decode(.blank)).branch;
+    const branch = Instruction.decode(.blank).branch;
     try std.testing.expect(!try branch.condition.holds(.ones));
 }
 

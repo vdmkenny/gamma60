@@ -17,7 +17,6 @@ const Card = card_module.Card;
 const Deck = card_module.Deck;
 const timing = @import("../central/timing.zig");
 const Time = timing.Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
 const OperatorCall = @import("operator_call.zig").OperatorCall;
@@ -145,10 +144,13 @@ const directives = struct {
         } else sheet.codes = directive.part.codes()[0..2].*;
         return sheet;
     }
+
+    pub fn hasOperand(_: u20) bool {
+        return false;
+    }
 };
 
 pub const CardUnit = struct {
-    pub const presence: Presence = .takes_none;
     pub const code_b = directives;
 
     gpa: std.mem.Allocator,

@@ -15,7 +15,6 @@ const Direction = tape_module.Direction;
 const Tape = tape_module.Tape;
 const word_time = tape_module.word_time;
 const Time = @import("../central/timing.zig").Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
@@ -102,10 +101,14 @@ const directives = struct {
         if (operation != .execute) return (try Sheet.of(operation)).withOperand(directive.operand, line);
         return .of(@as(Execution, @fromBackingInt(directive.operand.address)));
     }
+
+    pub fn hasOperand(characteristic: u20) bool {
+        const directive: OperandDirective = @bitCast(characteristic);
+        return directive.code != @backingInt(Operation.execute);
+    }
 };
 
 pub const TapeSelector = struct {
-    pub const presence: Presence = .takes_operand;
     pub const code_b = directives;
 
     gpa: std.mem.Allocator,

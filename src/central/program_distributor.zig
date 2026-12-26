@@ -18,15 +18,6 @@ const RecallChain = @import("recall_chain.zig").RecallChain;
 
 pub const Error = journal.Error || error{ UnassignedCode, UnknownElement, StrayDirective, RequestWithoutAddress };
 
-/// What the Program Distributor needs to know about an element.
-pub const Presence = enum {
-    absent,
-    /// Its directives carry an operand in their lower 17 bits.
-    takes_operand,
-    /// Its directives use all 20 bits for themselves.
-    takes_none,
-};
-
 pub const Outcome = union(enum) {
     /// Read the instruction at `current`.
     proceed,
@@ -61,7 +52,7 @@ pub const ProgramDistributor = struct {
     /// One line per element, as in the core matrix MAP [cours p.14, davous p.16].
     sequences: [element.max_elements]Sequence = @splat(.{}),
     /// Elements asking for instructions.
-    requests: std.StaticBitSet(element.max_elements) = .empty,
+    requests: element.Set = .empty,
 
     const Sequence = struct {
         /// RAI: address of the next instruction, null when the element is at rest.
@@ -71,7 +62,8 @@ pub const ProgramDistributor = struct {
 
     /// Words and flags a transaction may consult but not change.
     pub const Surroundings = struct {
-        elements: *const [element.max_elements]Presence,
+        /// The elements present.
+        elements: *const element.Set,
         /// Registers of the element being served.
         registers: *const [4]Address,
     };
@@ -107,7 +99,7 @@ pub const ProgramDistributor = struct {
         const origin = self.current;
         self.current +%= 1;
         self.calculated = false;
-        return self.execute(core, around, origin, try .decode(try core.read(origin)));
+        return self.execute(core, around, origin, .decode(try core.read(origin)));
     }
 
     /// Carries out an instruction that the element being served has dictated
@@ -169,11 +161,11 @@ pub const ProgramDistributor = struct {
             .cut => |cut| return self.executeCut(core, around, origin, cut),
             .directive => |directive| {
                 if (!self.owes_release) return error.StrayDirective;
-                const characteristic = switch (around.elements[self.serving]) {
-                    .absent => return error.UnknownElement,
-                    .takes_none => directive.characteristic,
-                    .takes_operand => try self.resolveDirective(core, origin, directive.characteristic),
-                };
+                if (!around.elements.isSet(self.serving)) return error.UnknownElement;
+                const characteristic = if (directive.has_operand)
+                    try self.resolveDirective(core, origin, directive.characteristic)
+                else
+                    directive.characteristic;
                 self.owes_release = false;
                 self.sequences[self.serving].next = self.current;
                 return .{ .directive = characteristic };
@@ -208,7 +200,7 @@ pub const ProgramDistributor = struct {
         switch (cut.kind) {
             .normal, .keep_requester, .ignore_occupation => {
                 const number = std.math.cast(element.Number, target) orelse return error.UnknownElement;
-                if (around.elements[number] == .absent) return error.UnknownElement;
+                if (!around.elements.isSet(number)) return error.UnknownElement;
                 if (cut.kind == .keep_requester) self.owes_release = false;
                 const sequence = &self.sequences[number];
                 if (sequence.next == null or cut.kind == .ignore_occupation) {
@@ -263,7 +255,7 @@ pub const ProgramDistributor = struct {
             },
             .si => {
                 const address = self.operator.address;
-                return self.execute(core, around, address, try .decode(try core.read(address)));
+                return self.execute(core, around, address, .decode(try core.read(address)));
             },
             else => {},
         }

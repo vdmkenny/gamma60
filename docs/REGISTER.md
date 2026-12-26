@@ -60,6 +60,14 @@ The course, the 1961 manual and Davous agree. Datamation (1958) prints 196,608 f
 
 Sources: `cours` p.152-154; `manual_1961` p.12; `davous` p.21; `bosset` p.350; `datamation_1958` p.34-39
 
+### `directive-prefix`: first four bits of an element directive in code A
+
+**Emulator:** 1111 when it has an operand, 1110 when it has none.
+
+The drawings on page 41 of the course print 1111 for both. The errata on its last page correct the second to 1110. One element can have both kinds: a tape selector's preparatory directives name a drive, and those that run the tape have no operand.
+
+Sources: `cours` p.41, p.146-147, p.162 (errata)
+
 ### `join-count`: where code B writes the number of extra calls of a join
 
 **Emulator:** In C.C. of the cut. A number in X of the following blank word is also accepted and moved into the cut.

@@ -14,7 +14,6 @@ const card = @import("../media/card.zig");
 const Group = card.Group;
 const group_rows = card.group_rows;
 const timing = @import("../central/timing.zig");
-const Presence = @import("../central/program_distributor.zig").Presence;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
 const port_module = @import("port.zig");
@@ -178,10 +177,13 @@ const directives = struct {
         if (directive.operation.lastZone() > 0) sheet.setPair(directive.zone);
         return sheet;
     }
+
+    pub fn hasOperand(_: u20) bool {
+        return false;
+    }
 };
 
 pub const Transcoder = struct {
-    pub const presence: Presence = .takes_none;
     pub const code_b = directives;
 
     translation: Translation = .{},
@@ -298,7 +300,7 @@ pub const Transcoder = struct {
             self.datum.?.left = lengthIn(word) orelse return self.dropDatum(port);
             return port.read(.{ .register = datum_register, .stream = datum_register });
         }
-        switch (Instruction.decode(word) catch return self.dropDatum(port)) {
+        switch (Instruction.decode(word)) {
             .register => |instruction| port.dictate(instruction, datum_register),
             else => self.dropDatum(port),
         }

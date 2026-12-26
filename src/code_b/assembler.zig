@@ -188,7 +188,7 @@ pub const Assembler = struct {
                 .operation = std.meta.stringToEnum(instruction.CentralOperation, name) orelse return error.UnknownOperation,
                 .operand = try sheet.operand(),
             } },
-            3 => .{ .directive = .{ .characteristic = try (self.element orelse return error.DirectiveWithoutElement).assemble(&sheet) } },
+            3 => .{ .directive = try (self.element orelse return error.DirectiveWithoutElement).assemble(&sheet) },
             else => .{ .cut = try self.cut(name, sheet) },
         };
         return translated.encode();
@@ -202,7 +202,7 @@ pub const Assembler = struct {
         if (awaited == 0) return .blank;
         if (self.words.items.len == 0) return error.BadVariable;
         const previous = &self.words.items[self.words.items.len - 1];
-        var before = Instruction.decode(previous.*) catch return error.BadVariable;
+        var before = Instruction.decode(previous.*);
         if (before != .cut) return error.BadVariable;
         before.cut.awaited = awaited;
         previous.* = before.encode();
@@ -285,6 +285,6 @@ test "a count on the blank line moves into the cut above" {
     var diagnostic: Diagnostic = .{};
     const program = try assemble(std.testing.allocator, "ARIT\n          2\n", &diagnostic);
     defer program.deinit(std.testing.allocator);
-    try std.testing.expectEqual(2, (try Instruction.decode(program.words[0])).cut.awaited);
+    try std.testing.expectEqual(2, Instruction.decode(program.words[0]).cut.awaited);
     try std.testing.expect(program.words[1].isBlank());
 }

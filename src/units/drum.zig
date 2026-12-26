@@ -7,7 +7,6 @@ const Address = catena.Address;
 const Catena = catena.Catena;
 const timing = @import("../central/timing.zig");
 const Time = timing.Time;
-const Presence = @import("../central/program_distributor.zig").Presence;
 const sheet_module = @import("../code_b/sheet.zig");
 const Sheet = sheet_module.Sheet;
 const OperandDirective = @import("../word/instruction.zig").OperandDirective;
@@ -90,10 +89,13 @@ const directives = struct {
         }
         return (try Sheet.of(operation)).withOperand(operand, line);
     }
+
+    pub fn hasOperand(_: u20) bool {
+        return true;
+    }
 };
 
 pub const Drum = struct {
-    pub const presence: Presence = .takes_operand;
     pub const code_b = directives;
 
     gpa: std.mem.Allocator,
