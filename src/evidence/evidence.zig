@@ -21,6 +21,7 @@ pub const Source = enum {
     patent_1957_lengths,
     patent_1957_chains,
     patent_1959,
+    patent_1959_transcoder,
     computers_automation_1960,
     revue_bull_1962,
     photographs,

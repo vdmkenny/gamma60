@@ -32,9 +32,9 @@ Sources: `manual_1961` p.36; `cours` p.66-67
 
 **Emulator:** Card reader, card punch, printer, paper tape, drum, tape selector, arithmetic, transcoder, logic, comparator. The same order serves data and instruction requests, and ties go to the lower number.
 
-The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.
+The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Bull's patent of 1957 gives the reason for such an order: fast electronic units rank low because they would fill the channels, and tapes may rank high because a missed word is hard to recover. It ranks the Program Distributor below every element, but the course puts an element's instructions ahead of the data of less urgent ones, and it is followed. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.
 
-Sources: `navy_1958` Gamma 60 article; `cours` p.4-6; `manual_1961` p.24; `davous` p.3-4, p.8; `maitre` software page
+Sources: `navy_1958` Gamma 60 article; `cours` p.4-6; `manual_1961` p.24; `davous` p.3-4, p.8; `maitre` software page; `patent_1957_transfers` description of figure 1
 
 ### `comparison-start`: time a comparison takes before its first word
 
@@ -122,9 +122,9 @@ Sources: `cours` p.27, plate 4
 
 **Emulator:** One cycle to select a request, three to read, one to decode, and one more to send a directive. Other instructions skip the first and last. A relative address takes one cycle more. Leaving a sequence costs only its core transfers.
 
-The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. The split of the other cycles is a guess, and so is every figure for instructions other than directives.
+The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and its German version says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. The split of the other cycles is a guess, and so is every figure for instructions other than directives.
 
-Sources: `cours` p.76, p.120; `patent_1959` description
+Sources: `cours` p.76, p.120; `patent_1959` p.12, and the description in DE 1192857
 
 ### `held-registers`: how a current-address register keeps its value
 
@@ -164,7 +164,7 @@ Sources: `cours` p.6, p.54
 
 Davous counts 128 lines in all, too few for four per element number, so the real matrix must map elements to lines. The patent of 1959 confirms it: 128 lines, one or more to an element, four for the arithmetic unit. The mapping is not printed. It would matter only to a program using registers its element does not have.
 
-Sources: `davous` p.16; `cours` p.43; `patent_1959` description, memory 15
+Sources: `davous` p.16; `cours` p.43; `patent_1959` p.5
 
 ### `comparator-marks`: marks 7 to 10 of a one-way comparison
 
@@ -370,17 +370,17 @@ Sources: `simh_magtape` record formats
 
 **Emulator:** The internal code of the character, so a table for Bull cards leaves codes as they are. Perforations that are no character raise mark 24.
 
-The course says that the wiring exists and that its code has 6 bits going in and 7 coming out, but prints neither code. The seventh bit is always 0 here. An original table would need the original wiring.
+The course says that the wiring exists and that its code has 6 bits going in and 7 coming out, but prints neither code. The patent of 1959 has the wiring turn 12 positions into 7, and prints no code either. The seventh bit is always 0 here. An original table would need the original wiring.
 
-Sources: `cours` p.88
+Sources: `cours` p.88; `patent_1959_transcoder` p.7
 
 ### `mic-layout`: how a table in core fills the matrix for the interpretation of codes
 
 **Emulator:** Each word holds two codes of 10 bits, the first in positions 1 to 10 and the second in 11 to 20. Within a code come 7 bits of character, its parity, the parity of its address and the mark of a special function. Parity is 1 when the count of ones is even.
 
-The course prints the order of the ten bits, not their place in the word nor the sense of the parity, which is taken from the check digit of core. A memory whose parities are wrong raises mark 24.
+The course prints the order of the ten bits, and the patent of 1959 confirms two codes to an address and the special mark in the tenth position. Neither gives their place in the word or the sense of the parity, which is taken from the check digit of core. A memory whose parities are wrong raises mark 24.
 
-Sources: `cours` p.87, p.91; `davous` p.3
+Sources: `cours` p.87, p.91; `davous` p.3; `patent_1959_transcoder` p.7-8
 
 ### `certification`: the character that CE puts before the first digit
 

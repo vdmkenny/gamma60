@@ -36,11 +36,11 @@
         .subject = "order of the priority circuits",
         .basis = .contradiction,
         .choice = "Card reader, card punch, printer, paper tape, drum, tape selector, arithmetic, transcoder, logic, comparator. The same order serves data and instruction requests, and ties go to the lower number.",
-        .reason = "The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.",
+        .reason = "The 1958 newsletter prints the only full order, without the transcoder and paper tape. The course and the 1961 manual confirm that the drum precedes arithmetic, and the course that a card reader precedes the comparator. Maitre (1997) lists classes in the opposite order as decreasing priority; a recollection does not outweigh three period sources. Bull's patent of 1957 gives the reason for such an order: fast electronic units rank low because they would fill the channels, and tapes may rank high because a missed word is hard to recover. It ranks the Program Distributor below every element, but the course puts an element's instructions ahead of the data of less urgent ones, and it is followed. Maitre says that the desk could interrupt with priority. Davous puts it in class 0 with the logic unit, so it stands just before that unit. The places of the transcoder, paper tape and the desk, the shared order and the tie rule are assumptions.",
         .citations = .{
             .{ .source = .navy_1958, .pages = "Gamma 60 article" }, .{ .source = .cours, .pages = "p.4-6" },
             .{ .source = .manual_1961, .pages = "p.24" },           .{ .source = .davous, .pages = "p.3-4, p.8" },
-            .{ .source = .maitre, .pages = "software page" },
+            .{ .source = .maitre, .pages = "software page" },       .{ .source = .patent_1957_transfers, .pages = "description of figure 1" },
         },
     },
     .{
@@ -112,9 +112,9 @@
         .subject = "time the Program Distributor takes over an instruction",
         .basis = .inference,
         .choice = "One cycle to select a request, three to read, one to decode, and one more to send a directive. Other instructions skip the first and last. A relative address takes one cycle more. Leaving a sequence costs only its core transfers.",
-        .reason = "The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. The split of the other cycles is a guess, and so is every figure for instructions other than directives.",
+        .reason = "The course gives 6 cycles from a request to a usable directive, and 3 from asking for a word to having it. The patent of 1959 has an instruction leave the distributor one cycle after it arrives, and its German version says that working out a relative address holds it for at least one cycle. The course does not say whether its 6 cycles cover that. The split of the other cycles is a guess, and so is every figure for instructions other than directives.",
         .citations = .{
-            .{ .source = .cours, .pages = "p.76, p.120" }, .{ .source = .patent_1959, .pages = "description" },
+            .{ .source = .cours, .pages = "p.76, p.120" }, .{ .source = .patent_1959, .pages = "p.12, and the description in DE 1192857" },
         },
     },
     .{
@@ -156,8 +156,8 @@
         .choice = "Every element number has four registers.",
         .reason = "Davous counts 128 lines in all, too few for four per element number, so the real matrix must map elements to lines. The patent of 1959 confirms it: 128 lines, one or more to an element, four for the arithmetic unit. The mapping is not printed. It would matter only to a program using registers its element does not have.",
         .citations = .{
-            .{ .source = .davous, .pages = "p.16" },                        .{ .source = .cours, .pages = "p.43" },
-            .{ .source = .patent_1959, .pages = "description, memory 15" },
+            .{ .source = .davous, .pages = "p.16" },     .{ .source = .cours, .pages = "p.43" },
+            .{ .source = .patent_1959, .pages = "p.5" },
         },
     },
     .{
@@ -372,16 +372,19 @@
         .subject = "intermediate codes of the wired pretranscoder and post-transcoder",
         .basis = .unknown,
         .choice = "The internal code of the character, so a table for Bull cards leaves codes as they are. Perforations that are no character raise mark 24.",
-        .reason = "The course says that the wiring exists and that its code has 6 bits going in and 7 coming out, but prints neither code. The seventh bit is always 0 here. An original table would need the original wiring.",
-        .citations = .{.{ .source = .cours, .pages = "p.88" }},
+        .reason = "The course says that the wiring exists and that its code has 6 bits going in and 7 coming out, but prints neither code. The patent of 1959 has the wiring turn 12 positions into 7, and prints no code either. The seventh bit is always 0 here. An original table would need the original wiring.",
+        .citations = .{ .{ .source = .cours, .pages = "p.88" }, .{ .source = .patent_1959_transcoder, .pages = "p.7" } },
     },
     .{
         .id = "mic-layout",
         .subject = "how a table in core fills the matrix for the interpretation of codes",
         .basis = .unknown,
         .choice = "Each word holds two codes of 10 bits, the first in positions 1 to 10 and the second in 11 to 20. Within a code come 7 bits of character, its parity, the parity of its address and the mark of a special function. Parity is 1 when the count of ones is even.",
-        .reason = "The course prints the order of the ten bits, not their place in the word nor the sense of the parity, which is taken from the check digit of core. A memory whose parities are wrong raises mark 24.",
-        .citations = .{ .{ .source = .cours, .pages = "p.87, p.91" }, .{ .source = .davous, .pages = "p.3" } },
+        .reason = "The course prints the order of the ten bits, and the patent of 1959 confirms two codes to an address and the special mark in the tenth position. Neither gives their place in the word or the sense of the parity, which is taken from the check digit of core. A memory whose parities are wrong raises mark 24.",
+        .citations = .{
+            .{ .source = .cours, .pages = "p.87, p.91" },             .{ .source = .davous, .pages = "p.3" },
+            .{ .source = .patent_1959_transcoder, .pages = "p.7-8" },
+        },
     },
     .{
         .id = "certification",

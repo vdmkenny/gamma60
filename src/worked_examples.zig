@@ -372,7 +372,7 @@ fn writeRun(rig: *Rig, origin: Address) !void {
     for (0..run_length) |index| try rig.machine.core.write(origin + @as(Address, @intCast(index)), .fromInt(@intCast(index + 1)));
 }
 
-test "a relative address holds its instruction for one cycle [patent_1959 description]" {
+test "a relative address holds its instruction for one cycle [patent_1959 German version]" {
     var durations: [2]u64 = undefined;
     for (&durations, [_][]const u8{ "13 ", "13R" }) |*duration, address| {
         var rig: Rig = try .init();

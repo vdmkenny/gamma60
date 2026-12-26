@@ -114,7 +114,7 @@ const desk_number = element.Kind.pupi.number(0) catch unreachable;
 const selection_time = timing.cycle;
 const decoding_time = timing.cycle;
 const dispatch_time = timing.cycle;
-/// Working out a relative address [patent_1959 description].
+/// Working out a relative address [patent_1959 German version].
 const calculation_time = timing.cycle;
 
 pub const Machine = struct {

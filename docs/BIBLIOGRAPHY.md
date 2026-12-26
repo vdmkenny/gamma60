@@ -67,31 +67,38 @@ Cudahy Publishing Company. *ADP Equipment Reports, 4E 151.1, Gamma 60, advance r
 
 ## `patent_1957_transfers`
 
-Compagnie des Machines Bull. *Elektronische Maschine zur Informationsverarbeitung, DE 1152837*. German patent specification; French original FR 1180399 with addition FR 72485. priority 31 July 1957, published 1963.
+Compagnie des Machines Bull. *Improvements in or relating to arrangements for transferring information in electronic computing machines, GB 883655*. British patent specification; French original FR 1180399 with addition FR 72485, German version DE 1152837. priority 31 July 1957, published 1961.
 
-- Where: https://patents.google.com/patent/DE1152837B/en. Not in the museum's list of sources
-- Weight: Primary, on the design of the Data Distributor and its priority circuits. Describes an example, not the delivered machine, and does not name the Gamma 60. Read through a scan's text layer and machine translation.
+- Where: Page images at the German patent office, https://depatisnet.dpma.de, document GB000000883655A. Not in the museum's list of sources
+- Weight: Primary, on the design of the Data Distributor and how the priority of an element is chosen. Describes an example, not the delivered machine, and does not name the Gamma 60.
 
 ## `patent_1957_lengths`
 
 Compagnie des Machines Bull. *Anordnung zum Steuern von Informationsübermittlungen, DE 1119563*. German patent specification; French original FR 1180400. priority 31 July 1957, published 1961.
 
-- Where: https://patents.google.com/patent/DE1119563B/en. Not in the museum's list of sources
-- Weight: Primary, on addresses and lengths that step with each word. Same reservations as DE 1152837.
+- Where: Page images at the German patent office, https://depatisnet.dpma.de, document DE000001119563A. Not in the museum's list of sources
+- Weight: Primary, on addresses and lengths that step with each word. Same reservations as GB 883655. Read in machine translation.
 
 ## `patent_1957_chains`
 
-Compagnie des Machines Bull. *Anordnung zum Steuern von Befehlsübermittlungen in datenverarbeitenden Maschinen, DE 1124272*. German patent specification; French original FR 1184076, British version GB 891935. priority 8 October 1957, published 1962.
+Compagnie des Machines Bull. *Improvements in or relating to Devices for Controlling Transfers of Programme Instructions in Data Processing Machines, GB 891935*. British patent specification; French original FR 1184076, German version DE 1124272. priority 8 October 1957, published 1962.
 
-- Where: https://patents.google.com/patent/DE1124272B/en. Not in the museum's list of sources
-- Weight: Primary, and the fullest account of the recall chains: registers A, B and C, and the worked case of four sequences waiting for one element. Same reservations as DE 1152837.
+- Where: Page images at the German patent office, https://depatisnet.dpma.de, document GB000000891935A. Not in the museum's list of sources
+- Weight: Primary, and the fullest account of the recall chains: registers A, B and C, and the worked case of four sequences waiting for one element. Same reservations as GB 883655.
 
 ## `patent_1959`
 
-Compagnie des Machines Bull. *Steueranordnung in Informationsbehandlungsanlagen, DE 1192857*. German patent specification; French original FR 1232587, British version GB 932291. priority 24 June 1959, published 1965.
+Compagnie des Machines Bull. *Improvements in Devices for the Internal Organisation and Co-ordination of the Transfer of Information in an Electric Computing Machine, GB 932291*. British patent specification, 14 pages and 12 sheets of drawings; French original FR 1232587, German version DE 1192857. priority 24 June 1959, published 1963.
 
-- Where: https://patents.google.com/patent/DE1192857B/en. Not in the museum's list of sources
-- Weight: Primary, on the central unit clock pulse by clock pulse. Its 10 us cycle, 24-bit catena, 32,768 addresses, 128 address lines and register names MAQ and MAP are those of the delivered machine, which it does not name. Read through a scan's text layer and machine translation.
+- Where: Page images at the German patent office, https://depatisnet.dpma.de, document GB000000932291A; German text at https://patents.google.com/patent/DE1192857B/en. Not in the museum's list of sources
+- Weight: Primary, on the central unit clock pulse by clock pulse. Its 10 us cycle, 24-bit catena, 32,768 addresses and 128 address lines are those of the delivered machine, which it does not name. Only the German version covers relative addresses and substitution.
+
+## `patent_1959_transcoder`
+
+Compagnie des Machines Bull. *Improvements in or relating to Devices for the Conversion of Data Associated with Electronic Computers, GB 932292*. British patent specification, 9 pages and 5 sheets of drawings. priority 3 August 1959, published 1963.
+
+- Where: Page images at the German patent office, https://depatisnet.dpma.de, document GB000000932292A. Not in the museum's list of sources
+- Weight: Primary, on the transcoder, for the machine of GB 932291. Names the clichés MA, MN, NA, NS, BN, TU, TL, SU, SL, EU, EL and RP as the course does. Prints no code table.
 
 ## `computers_automation_1960`
 
